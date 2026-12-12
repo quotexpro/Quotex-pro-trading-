@@ -1,7 +1,8 @@
 import express from 'express';
 import type { Express, NextFunction, Request, Response } from 'express';
 import crypto from 'crypto';
-import firebaseConfig from '../firebase-applet-config.json' with { type: 'json' };
+import fs from 'fs';
+import path from 'path';
 
 export const DEFAULT_ADMIN_EMAIL = 'tardingquotex614@gmail.com';
 export const DEFAULT_FROM_EMAIL = 'Quotex Pro <onboarding@resend.dev>';
@@ -37,9 +38,131 @@ export function resolveFromEmail(raw?: string): string {
 export const ADMIN_EMAIL = resolveAdminEmail(process.env.ADMIN_EMAIL).toLowerCase();
 export const RESEND_FROM_EMAIL = resolveFromEmail(process.env.RESEND_FROM_EMAIL);
 
-const FIREBASE_PROJECT_ID =
-  (typeof firebaseConfig?.projectId === 'string' && firebaseConfig.projectId.trim()) ||
-  stripWrappingQuotes(process.env.FIREBASE_PROJECT_ID || '');
+function loadFirebaseProjectId(): string {
+  const envProjectId = stripWrappingQuotes(process.env.FIREBASE_PROJECT_ID || '');
+  if (envProjectId) return envProjectId;
+
+  const candidatePaths = [
+    path.resolve(process.cwd(), 'firebase-applet-config.json'),
+    typeof __dirname !== 'undefined'
+      ? path.resolve(__dirname, '..', 'firebase-applet-config.json')
+      : '',
+  ].filter(Boolean);
+
+  for (const candidate of candidatePaths) {
+    try {
+      if (fs.existsSync(candidate)) {
+        const parsed = JSON.parse(fs.readFileSync(candidate, 'utf8')) as { projectId?: string };
+        if (typeof parsed?.projectId === 'string' && parsed.projectId.trim()) {
+          return parsed.projectId.trim();
+        }
+      }
+    } catch {
+      // continue to next candidate path
+    }
+  }
+  return 'titanium-solstice-qlczw';
+}
+
+const FIREBASE_PROJECT_ID = loadFirebaseProjectId();
+
+function collectConfiguredAllowedOrigins(): Set<string> {
+  const origins = new Set<string>();
+  const rawSources = [
+    process.env.ALLOWED_ORIGINS,
+    process.env.CORS_ORIGINS,
+    process.env.CORS_ORIGIN,
+    process.env.NETLIFY_URL,
+    process.env.URL,
+    process.env.DEPLOY_URL,
+    process.env.DEPLOY_PRIME_URL,
+    process.env.APP_URL,
+  ];
+  for (const raw of rawSources) {
+    if (!raw || typeof raw !== 'string') continue;
+    for (const part of raw.split(',')) {
+      const cleaned = stripWrappingQuotes(part);
+      if (!cleaned) continue;
+      try {
+        const parsed = new URL(cleaned);
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+          origins.add(parsed.origin.toLowerCase());
+        }
+      } catch {
+        // ignore invalid origin string
+      }
+    }
+  }
+  return origins;
+}
+
+export function isAllowedCorsOrigin(origin?: string | null, requestHost?: string | null): boolean {
+  if (!origin || typeof origin !== 'string') return false;
+  let parsed: URL;
+  try {
+    parsed = new URL(origin);
+  } catch {
+    return false;
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return false;
+  }
+
+  const normalizedOrigin = parsed.origin.toLowerCase();
+  const hostname = parsed.hostname.toLowerCase();
+
+  // Always allow same-origin host
+  if (requestHost && typeof requestHost === 'string') {
+    const cleanHost = requestHost.trim().toLowerCase();
+    if (cleanHost && parsed.host.toLowerCase() === cleanHost) {
+      return true;
+    }
+  }
+
+  // Allow explicitly configured env origins (ALLOWED_ORIGINS, URL, DEPLOY_URL, APP_URL, etc.)
+  const configured = collectConfiguredAllowedOrigins();
+  if (configured.has(normalizedOrigin)) {
+    return true;
+  }
+
+  // Allow local development origins
+  if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]') {
+    return true;
+  }
+
+  // Allow verified HTTPS deployment domains (Netlify, Cloud Run, Firebase Hosting)
+  if (parsed.protocol === 'https:') {
+    if (
+      hostname.endsWith('.netlify.app') ||
+      hostname.endsWith('.netlify.live') ||
+      hostname.endsWith('.run.app') ||
+      hostname.endsWith('.web.app') ||
+      hostname.endsWith('.firebaseapp.com')
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+export function buildValidatedCorsHeaders(
+  origin?: string | null,
+  requestHost?: string | null
+): Record<string, string> {
+  const headers: Record<string, string> = {
+    Vary: 'Origin',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Requested-With, Accept',
+    'Access-Control-Max-Age': '86400',
+  };
+  if (origin && isAllowedCorsOrigin(origin, requestHost)) {
+    headers['Access-Control-Allow-Origin'] = origin;
+    headers['Access-Control-Allow-Credentials'] = 'true';
+  }
+  return headers;
+}
 
 const FIREBASE_CERTS_URL =
   'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
@@ -383,6 +506,20 @@ function addUserSessionToken(user: DbUserRecord, token: string) {
 }
 
 export function registerQuotexApiRoutes(app: Express, storage: DbStorageAdapter) {
+  app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+    const origin = req.header('origin');
+    const requestHost = req.header('x-forwarded-host') || req.header('host');
+    const corsHeaders = buildValidatedCorsHeaders(origin, requestHost);
+    for (const [key, value] of Object.entries(corsHeaders)) {
+      res.setHeader(key, value);
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
   app.use(express.json({ limit: '8mb' }));
   app.use((req: Request, _res: Response, next: NextFunction) => {
     if (Buffer.isBuffer(req.body)) {
@@ -1912,6 +2049,21 @@ export function registerQuotexApiRoutes(app: Express, storage: DbStorageAdapter)
     res.status(404).json({
       success: false,
       error: `API route not found: ${req.method} ${req.originalUrl || req.path}`,
+    });
+  });
+
+  // Always return structured JSON on body-parser or unexpected /api errors (preserving CORS headers)
+  app.use('/api', (err: any, req: Request, res: Response, _next: NextFunction) => {
+    const origin = req.header('origin');
+    const requestHost = req.header('x-forwarded-host') || req.header('host');
+    const corsHeaders = buildValidatedCorsHeaders(origin, requestHost);
+    for (const [key, value] of Object.entries(corsHeaders)) {
+      res.setHeader(key, value);
+    }
+    const status = typeof err?.status === 'number' && err.status >= 400 ? err.status : 500;
+    res.status(status).json({
+      success: false,
+      error: err?.message || 'Internal server error.',
     });
   });
 }

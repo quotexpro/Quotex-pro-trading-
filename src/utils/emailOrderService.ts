@@ -1,4 +1,5 @@
 import type { DepositRequest, WithdrawalRequest } from '../types/trading';
+import { resolveApiUrl } from './apiService';
 
 export const MERCHANT_EMAIL = 'tardingquotex614@gmail.com';
 const RESEND_PROXY_ENDPOINT = '/api/send-email';
@@ -112,20 +113,29 @@ async function dispatchViaResendProxy(params: {
   }
 
   try {
-    const response = await fetch(RESEND_PROXY_ENDPOINT, {
+    const primaryUrl = resolveApiUrl(RESEND_PROXY_ENDPOINT);
+    const payloadBody = JSON.stringify({
+      subject: params.subject,
+      html: params.html,
+      text: params.text,
+      replyTo: params.replyTo,
+    });
+    const fetchOpts: RequestInit = {
       method: 'POST',
       keepalive: true,
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
-      body: JSON.stringify({
-        subject: params.subject,
-        html: params.html,
-        text: params.text,
-        replyTo: params.replyTo,
-      }),
-    });
+      body: payloadBody,
+    };
+
+    let response: Response;
+    try {
+      response = await fetch(primaryUrl, fetchOpts);
+    } catch {
+      response = await fetch('/.netlify/functions/send-email', fetchOpts);
+    }
 
     const data = (await response.json().catch(() => ({}))) as {
       success?: boolean;

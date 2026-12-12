@@ -7,6 +7,7 @@ import {
   ADMIN_EMAIL,
   type DbStorageAdapter,
   type QuotexDatabase,
+  buildValidatedCorsHeaders,
   hashPasswordScrypt,
   normalizeQuotexDatabase,
   registerQuotexApiRoutes,
@@ -16,7 +17,12 @@ import {
 const BLOBS_STORE_NAME = 'quotex-pro-db';
 const BLOBS_DB_KEY = 'quotex_db';
 const TMP_DB_PATH = path.join('/tmp', 'quotex_db.json');
-const REPO_SEED_DB_PATH = path.resolve(process.cwd(), 'data', 'quotex_db.json');
+const REPO_SEED_CANDIDATES = [
+  path.resolve(process.cwd(), 'data', 'quotex_db.json'),
+  typeof __dirname !== 'undefined'
+    ? path.resolve(__dirname, '..', '..', 'data', 'quotex_db.json')
+    : '',
+].filter(Boolean);
 
 function prepareInitialDb(parsed: Partial<QuotexDatabase>): {
   db: QuotexDatabase;
@@ -78,12 +84,14 @@ function readTmpFallbackDb(): Partial<QuotexDatabase> | null {
 }
 
 function readRepoSeedDb(): Partial<QuotexDatabase> {
-  try {
-    if (fs.existsSync(REPO_SEED_DB_PATH)) {
-      return JSON.parse(fs.readFileSync(REPO_SEED_DB_PATH, 'utf8')) as Partial<QuotexDatabase>;
+  for (const candidate of REPO_SEED_CANDIDATES) {
+    try {
+      if (fs.existsSync(candidate)) {
+        return JSON.parse(fs.readFileSync(candidate, 'utf8')) as Partial<QuotexDatabase>;
+      }
+    } catch {
+      // ignore missing or unreadable seed file
     }
-  } catch {
-    // ignore missing or unreadable seed file
   }
   return {};
 }
@@ -149,20 +157,51 @@ registerQuotexApiRoutes(app, netlifyStorageAdapter);
 const serverlessHandler = serverless(app);
 
 interface NetlifyEvent {
-  httpMethod: string;
-  path: string;
+  httpMethod?: string;
+  path?: string;
+  requestPath?: string;
+  rawPath?: string;
   rawUrl?: string;
   rawQuery?: string;
+  rawQueryString?: string;
   queryStringParameters?: Record<string, string | undefined> | null;
   headers?: Record<string, string | undefined>;
   multiValueHeaders?: Record<string, string[] | undefined>;
   body?: string | null;
   isBase64Encoded?: boolean;
   blobs?: string;
+  requestContext?: {
+    http?: {
+      method?: string;
+    };
+  };
 }
 
-function normalizeApiPath(rawPath: string): string {
-  let normalized = rawPath || '/';
+function getHeaderCaseInsensitive(
+  headers: Record<string, string | undefined> | undefined,
+  name: string
+): string | undefined {
+  if (!headers) return undefined;
+  const target = name.toLowerCase();
+  for (const [k, v] of Object.entries(headers)) {
+    if (k.toLowerCase() === target && typeof v === 'string') {
+      return v;
+    }
+  }
+  return undefined;
+}
+
+function normalizeApiPath(event: NetlifyEvent): string {
+  let rawPath = event.path || event.rawPath || event.requestPath || '/';
+  if (rawPath === '/' && event.rawUrl) {
+    try {
+      rawPath = new URL(event.rawUrl).pathname || '/';
+    } catch {
+      // keep fallback
+    }
+  }
+
+  let normalized = rawPath;
   if (normalized.startsWith('/.netlify/functions/api')) {
     normalized = '/api' + normalized.slice('/.netlify/functions/api'.length);
   } else if (!normalized.startsWith('/api')) {
@@ -177,11 +216,14 @@ function normalizeApiPath(rawPath: string): string {
 async function proxyToExternalBackend(
   backendBaseUrl: string,
   event: NetlifyEvent,
-  normalizedPath: string
+  normalizedPath: string,
+  corsHeaders: Record<string, string>
 ) {
   let query = '';
   if (event.rawQuery) {
     query = `?${event.rawQuery}`;
+  } else if (event.rawQueryString) {
+    query = `?${event.rawQueryString}`;
   } else if (event.queryStringParameters) {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(event.queryStringParameters)) {
@@ -210,7 +252,7 @@ async function proxyToExternalBackend(
     }
   }
 
-  const method = (event.httpMethod || 'GET').toUpperCase();
+  const method = (event.httpMethod || event.requestContext?.http?.method || 'GET').toUpperCase();
   const bodyBuffer =
     method === 'GET' || method === 'HEAD' || !event.body
       ? undefined
@@ -229,24 +271,40 @@ async function proxyToExternalBackend(
     statusCode: upstreamRes.status,
     headers: {
       'Content-Type': upstreamRes.headers.get('content-type') || 'application/json',
+      ...corsHeaders,
     },
     body: text,
   };
 }
 
 export async function handler(event: NetlifyEvent, context: Record<string, unknown>) {
-  const normalizedPath = normalizeApiPath(event.path);
+  const origin = getHeaderCaseInsensitive(event.headers, 'origin');
+  const requestHost =
+    getHeaderCaseInsensitive(event.headers, 'x-forwarded-host') ||
+    getHeaderCaseInsensitive(event.headers, 'host');
+  const corsHeaders = buildValidatedCorsHeaders(origin, requestHost);
+
+  const method = (event.httpMethod || event.requestContext?.http?.method || 'GET').toUpperCase();
+  if (method === 'OPTIONS') {
+    return {
+      statusCode: 204,
+      headers: corsHeaders,
+      body: '',
+    };
+  }
+
+  const normalizedPath = normalizeApiPath(event);
 
   const backendUrl = stripWrappingQuotes(
     process.env.API_BACKEND_URL || process.env.QUOTEX_BACKEND_URL || ''
   );
   if (backendUrl && /^https?:\/\//i.test(backendUrl)) {
     try {
-      return await proxyToExternalBackend(backendUrl, event, normalizedPath);
+      return await proxyToExternalBackend(backendUrl, event, normalizedPath, corsHeaders);
     } catch (err: any) {
       return {
         statusCode: 502,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...corsHeaders },
         body: JSON.stringify({
           success: false,
           error: err?.message || 'Unable to reach configured API backend.',
@@ -265,8 +323,37 @@ export async function handler(event: NetlifyEvent, context: Record<string, unkno
 
   const normalizedEvent: NetlifyEvent = {
     ...event,
+    httpMethod: method,
     path: normalizedPath,
+    requestPath: normalizedPath,
+    rawPath: normalizedPath,
   };
 
-  return serverlessHandler(normalizedEvent as any, context as any);
+  try {
+    const response = (await serverlessHandler(normalizedEvent as any, context as any)) as {
+      statusCode?: number;
+      headers?: Record<string, string>;
+      body?: string;
+      multiValueHeaders?: Record<string, string[]>;
+    };
+    return {
+      ...response,
+      headers: {
+        ...(response.headers || {}),
+        ...corsHeaders,
+      },
+    };
+  } catch (err: any) {
+    return {
+      statusCode: 500,
+      headers: {
+        'Content-Type': 'application/json',
+        ...corsHeaders,
+      },
+      body: JSON.stringify({
+        success: false,
+        error: err?.message || 'Internal serverless API error.',
+      }),
+    };
+  }
 }

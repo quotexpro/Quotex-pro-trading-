@@ -86,6 +86,52 @@ export class ApiError extends Error {
   }
 }
 
+export function getApiBaseUrl(): string {
+  try {
+    const raw = (import.meta as any)?.env?.VITE_API_BASE_URL;
+    if (typeof raw !== 'string') return '';
+    const trimmed = raw.trim().replace(/\/+$/, '');
+    if (!trimmed) return '';
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.origin + parsed.pathname.replace(/\/+$/, '');
+    }
+  } catch {
+    // Invalid VITE_API_BASE_URL; fall back to same-origin relative /api routes
+  }
+  return '';
+}
+
+export function resolveApiUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  const cleanPath = path.startsWith('/') ? path : `/${path}`;
+  const base = getApiBaseUrl();
+  return base ? `${base}${cleanPath}` : cleanPath;
+}
+
+function buildApiCandidateUrls(path: string): string[] {
+  const primary = resolveApiUrl(path);
+  const candidates = [primary];
+
+  const cleanPath = path.startsWith('/') ? path : `/${path}`;
+  if (cleanPath === '/api/send-email') {
+    if (!candidates.includes('/.netlify/functions/send-email')) {
+      candidates.push('/.netlify/functions/send-email');
+    }
+  } else if (cleanPath.startsWith('/api/')) {
+    const netlifyDirect = `/.netlify/functions/api${cleanPath.slice('/api'.length)}`;
+    if (!candidates.includes(netlifyDirect)) {
+      candidates.push(netlifyDirect);
+    }
+    const base = getApiBaseUrl();
+    if (base && !candidates.includes(cleanPath)) {
+      candidates.push(cleanPath);
+    }
+  }
+
+  return candidates;
+}
+
 async function apiFetch<T = any>(
   path: string,
   options: RequestInit & { auth?: boolean } = {}
@@ -104,30 +150,84 @@ async function apiFetch<T = any>(
     }
   }
 
-  let res: Response;
-  try {
-    res = await fetch(path, {
-      ...rest,
-      headers,
-    });
-  } catch (err: any) {
-    throw new ApiError(err?.message || 'Unable to reach server. Please check your connection.', 0);
+  const candidates = buildApiCandidateUrls(path);
+  let lastNetworkError: unknown = null;
+  let lastNonJsonStatus = 0;
+
+  for (let i = 0; i < candidates.length; i++) {
+    const targetUrl = candidates[i];
+    const hasMore = i < candidates.length - 1;
+
+    let res: Response;
+    try {
+      res = await fetch(targetUrl, {
+        ...rest,
+        headers,
+      });
+    } catch (err: any) {
+      lastNetworkError = err;
+      if (hasMore) continue;
+      throw new ApiError(
+        'Unable to reach the authentication server. Please check your connection or backend API configuration.',
+        0
+      );
+    }
+
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    let data: any = null;
+    let parsedJson = false;
+    try {
+      const text = await res.text();
+      if (text) {
+        data = JSON.parse(text);
+        parsedJson = true;
+      }
+    } catch {
+      data = null;
+      parsedJson = false;
+    }
+
+    // If a rewrite fell through to static HTML (e.g., index.html 200 or Netlify 404 page), retry direct Netlify function path
+    if (!parsedJson && !contentType.includes('application/json') && hasMore) {
+      lastNonJsonStatus = res.status;
+      continue;
+    }
+
+    if (!res.ok) {
+      // If primary route returned 404/405/502 without valid API payload and fallback exists, try fallback
+      if (
+        (!parsedJson || (res.status === 404 && !data?.error)) &&
+        hasMore
+      ) {
+        lastNonJsonStatus = res.status;
+        continue;
+      }
+      const message =
+        (data && (data.error || data.message)) || `Request failed with status ${res.status}`;
+      throw new ApiError(message, res.status, data);
+    }
+
+    if (!parsedJson) {
+      if (hasMore) {
+        lastNonJsonStatus = res.status;
+        continue;
+      }
+      throw new ApiError('Unexpected non-JSON response from server.', res.status);
+    }
+
+    return data as T;
   }
 
-  let data: any = null;
-  try {
-    data = await res.json();
-  } catch {
-    data = null;
+  if (lastNetworkError) {
+    throw new ApiError(
+      'Unable to reach the authentication server. Please check your connection or backend API configuration.',
+      0
+    );
   }
-
-  if (!res.ok) {
-    const message =
-      (data && (data.error || data.message)) || `Request failed with status ${res.status}`;
-    throw new ApiError(message, res.status, data);
-  }
-
-  return data as T;
+  throw new ApiError(
+    `API endpoint unreachable (status ${lastNonJsonStatus || 404}).`,
+    lastNonJsonStatus || 404
+  );
 }
 
 function normalizeUserRole(user: UserAccount): UserAccount {
@@ -499,7 +599,7 @@ export const apiService = {
     await signOutFirebase();
     if (token) {
       try {
-        await fetch('/api/auth/logout', {
+        await fetch(resolveApiUrl('/api/auth/logout'), {
           method: 'POST',
           keepalive: true,
           headers: {
