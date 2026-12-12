@@ -1,0 +1,6 @@
+{
+  "name": "Quotex Pro - Trading Platform & Simulator",
+  "description": "Quotex digital options trading simulator, live candlestick chart, OTC assets, technical indicators, and educational guide in Urdu/Hindi and English.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,554 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Hardened Global Helpers
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Zero-DB-lookup verified admin check (safe for allow list rules)
+    function isVerifiedAdminEmail() {
+      return isVerifiedUser() &&
+        request.auth.token.email in ['tardingquotex614@gmail.com', 'juttbaba117@gmail.com'];
+    }
+
+    // Full admin check for single-doc operations (verified email OR trusted admins collection)
+    function isAdmin() {
+      return isVerifiedAdminEmail() ||
+        (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidEmailString(val) {
+      return val is string && val.size() >= 3 && val.size() <= 254;
+    }
+
+    function isValidCurrency(val) {
+      return val is string && val in ['USD', 'PKR', 'EUR'];
+    }
+
+    // =========================================================================
+    // Validation Blueprints (Anti-Update-Gap)
+    // =========================================================================
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'traderId',
+          'email',
+          'role',
+          'currency',
+          'liveBalance',
+          'lockedBalance',
+          'authProvider',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'traderId',
+          'email',
+          'role',
+          'currency',
+          'liveBalance',
+          'lockedBalance',
+          'authProvider',
+          'nickname',
+          'firstName',
+          'lastName',
+          'dateOfBirth',
+          'country',
+          'address',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == userId && isValidId(data.uid) &&
+        data.traderId is string && data.traderId.size() >= 3 && data.traderId.size() <= 40 && data.traderId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        isValidEmailString(data.email) &&
+        data.role is string && data.role in ['CUSTOMER', 'ADMIN'] &&
+        isValidCurrency(data.currency) &&
+        data.liveBalance is number && data.liveBalance >= 0 && data.liveBalance <= 100000000 &&
+        data.lockedBalance is number && data.lockedBalance >= 0 && data.lockedBalance <= 100000000 &&
+        data.authProvider is string && data.authProvider in ['google', 'password'] &&
+        (!('nickname' in data) || (data.nickname is string && data.nickname.size() <= 40)) &&
+        (!('firstName' in data) || (data.firstName is string && data.firstName.size() <= 60)) &&
+        (!('lastName' in data) || (data.lastName is string && data.lastName.size() <= 60)) &&
+        (!('dateOfBirth' in data) || (data.dateOfBirth is string && data.dateOfBirth.size() <= 20)) &&
+        (!('country' in data) || (data.country is string && data.country.size() <= 60)) &&
+        (!('address' in data) || (data.address is string && data.address.size() <= 200)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDeposit(data, depositId) {
+      return data.keys().hasAll([
+          'id',
+          'userId',
+          'userEmail',
+          'amount',
+          'bonusPercent',
+          'bonusAmount',
+          'totalCreditAmount',
+          'txId',
+          'method',
+          'methodId',
+          'status',
+          'credited',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'userId',
+          'userEmail',
+          'amount',
+          'bonusPercent',
+          'bonusAmount',
+          'totalCreditAmount',
+          'txId',
+          'method',
+          'methodId',
+          'status',
+          'credited',
+          'rejectionReason',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.id is string && data.id == depositId && data.id.size() >= 3 && data.id.size() <= 64 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.userId is string && isValidId(data.userId) &&
+        isValidEmailString(data.userEmail) &&
+        data.amount is number && data.amount >= 10 && data.amount <= 1000000 &&
+        data.bonusPercent is number && data.bonusPercent >= 0 && data.bonusPercent <= 100 &&
+        data.bonusAmount is number && data.bonusAmount >= 0 && data.bonusAmount <= 1000000 &&
+        data.totalCreditAmount is number && data.totalCreditAmount >= 10 && data.totalCreditAmount <= 2000000 &&
+        data.txId is string && data.txId.size() >= 3 && data.txId.size() <= 120 &&
+        data.method is string && data.method.size() >= 2 && data.method.size() <= 80 &&
+        data.methodId is string && data.methodId.size() >= 2 && data.methodId.size() <= 40 && data.methodId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.status is string && data.status in ['PENDING', 'APPROVED', 'REJECTED'] &&
+        data.credited is bool &&
+        (!('rejectionReason' in data) || (data.rejectionReason is string && data.rejectionReason.size() <= 300)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWithdrawal(data, withdrawalId) {
+      return data.keys().hasAll([
+          'id',
+          'userId',
+          'userEmail',
+          'amount',
+          'method',
+          'methodId',
+          'destinationAccount',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'userId',
+          'userEmail',
+          'amount',
+          'method',
+          'methodId',
+          'destinationAccount',
+          'accountTitle',
+          'status',
+          'note',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.id is string && data.id == withdrawalId && data.id.size() >= 3 && data.id.size() <= 64 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.userId is string && isValidId(data.userId) &&
+        isValidEmailString(data.userEmail) &&
+        data.amount is number && data.amount >= 50 && data.amount <= 1000000 &&
+        data.method is string && data.method.size() >= 2 && data.method.size() <= 80 &&
+        data.methodId is string && data.methodId.size() >= 2 && data.methodId.size() <= 40 && data.methodId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.destinationAccount is string && data.destinationAccount.size() >= 3 && data.destinationAccount.size() <= 160 &&
+        (!('accountTitle' in data) || (data.accountTitle is string && data.accountTitle.size() <= 120)) &&
+        data.status is string && data.status in ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'] &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 300)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTrade(data, tradeId) {
+      return data.keys().hasAll([
+          'id',
+          'userId',
+          'userEmail',
+          'accountType',
+          'assetId',
+          'assetName',
+          'direction',
+          'amount',
+          'openPrice',
+          'openTime',
+          'duration',
+          'payoutPercent',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'userId',
+          'userEmail',
+          'accountType',
+          'assetId',
+          'assetName',
+          'direction',
+          'amount',
+          'openPrice',
+          'openTime',
+          'duration',
+          'payoutPercent',
+          'status',
+          'closePrice',
+          'closeTime',
+          'netPnL',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.id is string && data.id == tradeId && data.id.size() >= 3 && data.id.size() <= 80 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.userId is string && isValidId(data.userId) &&
+        isValidEmailString(data.userEmail) &&
+        data.accountType is string && data.accountType in ['demo', 'live'] &&
+        data.assetId is string && data.assetId.size() >= 2 && data.assetId.size() <= 64 && data.assetId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.assetName is string && data.assetName.size() >= 2 && data.assetName.size() <= 80 &&
+        data.direction is string && data.direction in ['UP', 'DOWN'] &&
+        data.amount is number && data.amount > 0 && data.amount <= 1000000 &&
+        data.openPrice is number && data.openPrice >= 0 &&
+        data.openTime is number && data.openTime > 0 &&
+        data.duration is number && data.duration >= 1 && data.duration <= 86400 &&
+        data.payoutPercent is number && data.payoutPercent >= 1 && data.payoutPercent <= 200 &&
+        data.status is string && data.status in ['OPEN', 'WON', 'LOST'] &&
+        (!('closePrice' in data) || (data.closePrice is number && data.closePrice >= 0)) &&
+        (!('closeTime' in data) || (data.closeTime is number && data.closeTime > 0)) &&
+        (!('netPnL' in data) || data.netPnL is number) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSupportTicket(data, ticketId) {
+      return data.keys().hasAll([
+          'id',
+          'userId',
+          'userEmail',
+          'category',
+          'subject',
+          'message',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'userId',
+          'userEmail',
+          'category',
+          'subject',
+          'message',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.id is string && data.id == ticketId && data.id.size() >= 3 && data.id.size() <= 64 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.userId is string && isValidId(data.userId) &&
+        isValidEmailString(data.userEmail) &&
+        data.category is string && data.category in [
+          'Deposit Issue',
+          'Withdrawal / Payout',
+          'Account & Verification',
+          'Trading / Chart Issue',
+          'Bonus & Promotions',
+          'Other'
+        ] &&
+        data.subject is string && data.subject.size() >= 3 && data.subject.size() <= 120 &&
+        data.message is string && data.message.size() >= 5 && data.message.size() <= 2000 &&
+        data.status is string && data.status in ['OPEN', 'IN_PROGRESS', 'RESOLVED'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSupportReply(data, replyId, ticketId) {
+      return data.keys().hasAll([
+          'id',
+          'ticketId',
+          'ticketOwnerUid',
+          'sender',
+          'senderUid',
+          'senderEmail',
+          'text',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'ticketId',
+          'ticketOwnerUid',
+          'sender',
+          'senderUid',
+          'senderEmail',
+          'text',
+          'createdAt'
+        ]) &&
+        data.id is string && data.id == replyId && data.id.size() >= 3 && data.id.size() <= 64 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.ticketId is string && data.ticketId == ticketId &&
+        data.ticketOwnerUid is string && isValidId(data.ticketOwnerUid) &&
+        data.sender is string && data.sender in ['CUSTOMER', 'SUPPORT'] &&
+        data.senderUid is string && isValidId(data.senderUid) &&
+        isValidEmailString(data.senderEmail) &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 2000 &&
+        data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    // 1. User Profiles & Wallets (PII strictly owner or admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isVerifiedAdminEmail();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().role == 'CUSTOMER' &&
+        incoming().liveBalance == 0 &&
+        incoming().lockedBalance == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().traderId == existing().traderId &&
+        incoming().email == existing().email &&
+        incoming().authProvider == existing().authProvider &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Verified Admin can adjust balances or currency
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['liveBalance', 'lockedBalance', 'currency', 'updatedAt'])) ||
+          // Tier 2: Owner can update personal profile fields & preferred currency only (cannot tamper with role or balances)
+          (isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().liveBalance == existing().liveBalance &&
+            incoming().lockedBalance == existing().lockedBalance &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'currency',
+              'nickname',
+              'firstName',
+              'lastName',
+              'dateOfBirth',
+              'country',
+              'address',
+              'updatedAt'
+            ]))
+        );
+
+      allow delete: if false;
+    }
+
+    // 2. Trusted Admins Allowlist (Server/Console managed only)
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isVerifiedAdminEmail());
+      allow list: if isVerifiedAdminEmail();
+      allow create, update, delete: if false;
+    }
+
+    // 3. Deposits
+    match /deposits/{depositId} {
+      allow get: if isValidId(depositId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedAdminEmail() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(depositId) &&
+        isValidDeposit(incoming(), depositId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().userEmail == request.auth.token.email &&
+        incoming().status == 'PENDING' &&
+        incoming().credited == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid));
+
+      allow update: if isVerifiedUser() &&
+        isValidId(depositId) &&
+        isValidDeposit(incoming(), depositId) &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().userEmail == existing().userEmail &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'credited', 'rejectionReason', 'updatedAt']);
+
+      allow delete: if isValidId(depositId) && isAdmin();
+    }
+
+    // 4. Withdrawals
+    match /withdrawals/{withdrawalId} {
+      allow get: if isValidId(withdrawalId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedAdminEmail() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(withdrawalId) &&
+        isValidWithdrawal(incoming(), withdrawalId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().userEmail == request.auth.token.email &&
+        incoming().status == 'PENDING' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid));
+
+      allow update: if isVerifiedUser() &&
+        isValidId(withdrawalId) &&
+        isValidWithdrawal(incoming(), withdrawalId) &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().userEmail == existing().userEmail &&
+        incoming().amount == existing().amount &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Admin approves/rejects withdrawal
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'note', 'updatedAt'])) ||
+          // Tier 2: Owner cancels own PENDING withdrawal (terminal state locked otherwise)
+          (existing().userId == request.auth.uid &&
+            existing().status == 'PENDING' &&
+            incoming().status == 'CANCELLED' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(withdrawalId) && isAdmin();
+    }
+
+    // 5. Trades
+    match /trades/{tradeId} {
+      allow get: if isValidId(tradeId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedAdminEmail() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(tradeId) &&
+        isValidTrade(incoming(), tradeId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().userEmail == request.auth.token.email &&
+        incoming().status == 'OPEN' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid));
+
+      allow update: if isVerifiedUser() &&
+        isValidId(tradeId) &&
+        isValidTrade(incoming(), tradeId) &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().userEmail == existing().userEmail &&
+        incoming().accountType == existing().accountType &&
+        incoming().amount == existing().amount &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Admin override
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'closePrice', 'closeTime', 'netPnL', 'updatedAt'])) ||
+          // Tier 2: Owner settles an OPEN trade once (terminal lock once WON or LOST)
+          (existing().userId == request.auth.uid &&
+            existing().status == 'OPEN' &&
+            incoming().status in ['WON', 'LOST'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'closePrice', 'closeTime', 'netPnL', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(tradeId) && isAdmin();
+    }
+
+    // 6. Customer Service Support Tickets + Replies Subcollection (Master Gate)
+    match /supportTickets/{ticketId} {
+      allow get: if isValidId(ticketId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedAdminEmail() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(ticketId) &&
+        isValidSupportTicket(incoming(), ticketId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().userEmail == request.auth.token.email &&
+        incoming().status == 'OPEN' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid));
+
+      allow update: if isVerifiedUser() &&
+        isValidId(ticketId) &&
+        isValidSupportTicket(incoming(), ticketId) &&
+        incoming().id == existing().id &&
+        incoming().userId == existing().userId &&
+        incoming().userEmail == existing().userEmail &&
+        incoming().subject == existing().subject &&
+        incoming().message == existing().message &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if isValidId(ticketId) && isAdmin();
+
+      match /replies/{replyId} {
+        allow get: if isValidId(ticketId) && isValidId(replyId) && isSignedIn() && (
+          isAdmin() ||
+          get(/databases/$(database)/documents/supportTickets/$(ticketId)).data.userId == request.auth.uid
+        );
+        allow list: if isVerifiedAdminEmail() || (
+          isSignedIn() &&
+          resource.data.ticketOwnerUid == request.auth.uid
+        );
+
+        allow create: if isVerifiedUser() &&
+          isValidId(ticketId) &&
+          isValidId(replyId) &&
+          isValidSupportReply(incoming(), replyId, ticketId) &&
+          incoming().senderUid == request.auth.uid &&
+          incoming().senderEmail == request.auth.token.email &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/supportTickets/$(ticketId)) &&
+          incoming().ticketOwnerUid == get(/databases/$(database)/documents/supportTickets/$(ticketId)).data.userId && (
+            (isAdmin() && incoming().sender == 'SUPPORT') ||
+            (incoming().sender == 'CUSTOMER' &&
+              get(/databases/$(database)/documents/supportTickets/$(ticketId)).data.userId == request.auth.uid)
+          );
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}

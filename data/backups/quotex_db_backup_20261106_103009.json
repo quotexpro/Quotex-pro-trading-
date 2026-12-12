@@ -1,0 +1,159 @@
+{
+  "users": [
+    {
+      "id": "ADMIN-54F4A2",
+      "email": "juttbaba117@gmail.com",
+      "passwordHash": "aaed2df637764e38636911d6e266d512256b056e0f8c36bf16458ab830d58b2a",
+      "role": "ADMIN",
+      "currency": "USD",
+      "registeredAt": 1793737861836,
+      "lastLoginAt": 1793737872121,
+      "token": "acd7090ad55b030bb2ed7eab4844c9cdeab76e7b2433c7bc5a4db10c5c6ec102"
+    },
+    {
+      "id": "ADMIN-2E959D",
+      "email": "tardingquotex614@gmail.com",
+      "passwordHash": "aaed2df637764e38636911d6e266d512256b056e0f8c36bf16458ab830d58b2a",
+      "role": "ADMIN",
+      "currency": "USD",
+      "registeredAt": 1793737861837,
+      "lastLoginAt": 1793740249406,
+      "token": "9f1c9d3f0f9ac78c056096c8b044c3251ec9fb09520a6877a45f97b7272b128c"
+    },
+    {
+      "id": "ADMIN-54190B",
+      "email": "admin@quotex.com",
+      "passwordHash": "aaed2df637764e38636911d6e266d512256b056e0f8c36bf16458ab830d58b2a",
+      "role": "ADMIN",
+      "currency": "USD",
+      "registeredAt": 1793737861837,
+      "lastLoginAt": 1793737861837
+    },
+    {
+      "id": "QX-855112",
+      "email": "trader1@test.com",
+      "passwordHash": "43b39d011e8bdac75c66ff23b41c9a98c902acafa4bc0e39644b17b465474829",
+      "role": "CUSTOMER",
+      "currency": "USD",
+      "registeredAt": 1793737872086,
+      "lastLoginAt": 1793737872086,
+      "token": "640da9635becdc229c71954c25040781a130c8f8df8c9a63f6fcf90c78a365ba"
+    },
+    {
+      "id": "QX-844220",
+      "email": "balancetest_1793886474696@quotex.test",
+      "passwordHash": "d05fe568bb2fef4e75076fe1ff59b419b04ed8c950a58235445cdf7f6cce7f25",
+      "role": "CUSTOMER",
+      "currency": "USD",
+      "registeredAt": 1793886474697,
+      "lastLoginAt": 1793886474697,
+      "token": "52eaf4e2c97063e3602bf7bff27b14c5209a90360b1397a1ab6bd326e8119c0d"
+    }
+  ],
+  "wallets": {
+    "ADMIN-54F4A2": {
+      "userId": "ADMIN-54F4A2",
+      "liveBalance": 0,
+      "lockedBalance": 0,
+      "updatedAt": 1793737861836
+    },
+    "ADMIN-2E959D": {
+      "userId": "ADMIN-2E959D",
+      "liveBalance": 0,
+      "lockedBalance": 0,
+      "updatedAt": 1793737861837
+    },
+    "ADMIN-54190B": {
+      "userId": "ADMIN-54190B",
+      "liveBalance": 0,
+      "lockedBalance": 0,
+      "updatedAt": 1793737861837
+    },
+    "QX-855112": {
+      "userId": "QX-855112",
+      "liveBalance": 250,
+      "lockedBalance": 0,
+      "updatedAt": 1793737872125
+    },
+    "QX-844220": {
+      "userId": "QX-844220",
+      "liveBalance": 542.5,
+      "lockedBalance": 0,
+      "updatedAt": 1793886474699
+    }
+  },
+  "deposits": [
+    {
+      "id": "DEP-501952",
+      "userId": "QX-844220",
+      "userEmail": "balancetest_1793886474696@quotex.test",
+      "amount": 500,
+      "txId": "TX-TEST-1793886474697",
+      "method": "Binance Pay",
+      "methodId": "binance",
+      "time": 1793886474698,
+      "status": "APPROVED",
+      "credited": true,
+      "reviewedAt": 1793886474698,
+      "reviewedBy": "juttbaba117@gmail.com",
+      "reviewedVia": "ADMIN_PORTAL"
+    },
+    {
+      "id": "DEP-328496",
+      "userId": "QX-855112",
+      "userEmail": "trader1@test.com",
+      "amount": 250,
+      "txId": "TX12345678",
+      "method": "Binance Pay",
+      "methodId": "binance",
+      "time": 1793737872109,
+      "status": "APPROVED",
+      "credited": true,
+      "reviewedAt": 1793737872125,
+      "reviewedBy": "juttbaba117@gmail.com",
+      "reviewedVia": "ADMIN_PORTAL"
+    }
+  ],
+  "withdrawals": [],
+  "adminLogs": [
+    {
+      "id": "LOG-474698-427",
+      "timestamp": 1793886474698,
+      "adminEmail": "juttbaba117@gmail.com",
+      "action": "DEPOSIT_APPROVED",
+      "targetDepositId": "DEP-501952",
+      "targetUserId": "QX-844220",
+      "targetUserEmail": "balancetest_1793886474696@quotex.test",
+      "amount": 500,
+      "previousBalance": 0,
+      "newBalance": 500,
+      "details": "Admin juttbaba117@gmail.com approved deposit #DEP-501952 ($500) for customer balancetest_1793886474696@quotex.test (TID: TX-TEST-1793886474697). Wallet credited successfully.",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "LOG-872125-280",
+      "timestamp": 1793737872125,
+      "adminEmail": "juttbaba117@gmail.com",
+      "action": "DEPOSIT_APPROVED",
+      "targetDepositId": "DEP-328496",
+      "targetUserId": "QX-855112",
+      "targetUserEmail": "trader1@test.com",
+      "amount": 250,
+      "previousBalance": 0,
+      "newBalance": 250,
+      "details": "Admin juttbaba117@gmail.com approved deposit #DEP-328496 ($250) for customer trader1@test.com (TID: TX12345678). Wallet credited successfully.",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "LOG-872115-709",
+      "timestamp": 1793737872115,
+      "adminEmail": "trader1@test.com",
+      "action": "ADMIN_LOGIN",
+      "details": "UNAUTHORIZED ACCESS ATTEMPT: User trader1@test.com attempted to access admin-only endpoint: /api/admin/deposits/DEP-328496/approve",
+      "ip": "127.0.0.1"
+    }
+  ],
+  "resolvedTrades": {
+    "TRADE-WIN-1": true
+  }
+}

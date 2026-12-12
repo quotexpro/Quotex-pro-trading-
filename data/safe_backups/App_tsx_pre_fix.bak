@@ -1,0 +1,1563 @@
+import React, { useState, useEffect, useRef } from 'react';
+import confetti from 'canvas-confetti';
+import { Asset, Candle, Trade, TradeDirection, IndicatorConfig, ChartType, DepositRequest, AiVerificationResult, WithdrawalRequest, UserAccount } from './types/trading';
+import { ASSETS, generateInitialCandles, getNextTick } from './utils/assets';
+import { soundManager } from './utils/audio';
+import { Language, TRANSLATIONS } from './utils/i18n';
+import { Header } from './components/Header';
+import { TradingChart } from './components/TradingChart';
+import { TradeSidebar } from './components/TradeSidebar';
+import { MobileTradeBar } from './components/MobileTradeBar';
+import { TradesDrawer } from './components/TradesDrawer';
+import { QuotexInfoModal } from './components/QuotexInfoModal';
+import { DepositModal } from './components/DepositModal';
+import { MerchantApprovalModal } from './components/MerchantApprovalModal';
+import { SignalsModal } from './components/SignalsModal';
+import { IndicatorModal } from './components/IndicatorModal';
+import { AuthModal, AuthTab } from './components/AuthModal';
+import { LeaderboardModal } from './components/LeaderboardModal';
+import { AssetTabsBar } from './components/AssetTabsBar';
+import { sendDepositOrderEmail, MERCHANT_EMAIL } from './utils/emailOrderService';
+import { apiService } from './utils/apiService';
+import { otcChartStore, processMarketTick } from './utils/otcEngine';
+import { playDepositChime } from './utils/audioNotification';
+
+export default function App() {
+  const [lang, setLang] = useState<Language>('ur');
+  const t = TRANSLATIONS[lang];
+
+  // Email Action Banner (When merchant approves/rejects via email link or deposit is submitted)
+  const [emailActionBanner, setEmailActionBanner] = useState<{
+    type: 'success' | 'reject' | 'info';
+    title: string;
+    message: string;
+  } | null>(null);
+
+  // Assets & Active Asset
+  const [assets] = useState<Asset[]>(ASSETS);
+  const [currentAsset, setCurrentAsset] = useState<Asset>(() => {
+    if (typeof window !== 'undefined') {
+      const savedAssetId = localStorage.getItem('quotex_selected_asset_id');
+      if (savedAssetId) {
+        const found = ASSETS.find((a) => a.id === savedAssetId);
+        if (found) return found;
+      }
+    }
+    return ASSETS[0];
+  });
+
+  // Quotex Multi-Asset Pinned Tabs
+  const [pinnedAssetIds, setPinnedAssetIds] = useState<string[]>(() => {
+    const saved = localStorage.getItem('quotex_pinned_assets_v2');
+    return saved
+      ? JSON.parse(saved)
+      : ['eur_usd_otc', 'usd_pkr_otc', 'gbp_usd_otc', 'btc_usdt', 'gold_otc'];
+  });
+
+  useEffect(() => {
+    localStorage.setItem('quotex_pinned_assets_v2', JSON.stringify(pinnedAssetIds));
+  }, [pinnedAssetIds]);
+
+  const handleTogglePinAsset = (assetId: string) => {
+    setPinnedAssetIds((prev) => {
+      if (prev.includes(assetId)) {
+        return prev.length > 1 ? prev.filter((id) => id !== assetId) : prev;
+      }
+      return [...prev, assetId];
+    });
+  };
+
+  const handleCloseTab = (assetId: string) => {
+    setPinnedAssetIds((prev) => {
+      if (prev.length <= 1) return prev;
+      const next = prev.filter((id) => id !== assetId);
+      if (currentAsset.id === assetId && next.length > 0) {
+        const fallback = assets.find((a) => a.id === next[0]);
+        if (fallback) setCurrentAsset(fallback);
+      }
+      return next;
+    });
+  };
+
+  // Account State: Demo if not logged in; otherwise restore saved selection
+  const [isDemo, setIsDemo] = useState<boolean>(() => {
+    const saved = localStorage.getItem('quotex_account_mode_v2');
+    if (saved) return saved === 'demo';
+    // If not logged in, default to Demo Account so user can trade safely with practice funds
+    return !apiService.getStoredUser() || !apiService.getToken();
+  });
+
+  const [demoBalance, setDemoBalance] = useState<number>(() => {
+    const saved = localStorage.getItem('quotex_demo_balance');
+    return saved ? Number(saved) : 10000;
+  });
+
+  const [liveBalance, setLiveBalance] = useState<number>(() => {
+    // Check if there is an active logged-in user with a cached wallet balance
+    const storedUser = apiService.getStoredUser();
+    const token = apiService.getToken();
+    if (storedUser && token) {
+      const userCached = localStorage.getItem(`quotex_live_balance_${storedUser.id}`);
+      if (userCached !== null && !isNaN(Number(userCached))) {
+        return Number(userCached);
+      }
+      const saved = localStorage.getItem('quotex_live_balance_strict');
+      if (saved !== null && !isNaN(Number(saved))) {
+        return Number(saved);
+      }
+    }
+    return 0;
+  });
+
+  // Broker House Edge: Live Account Trade Win Rate (Default 20% - reduced as requested)
+  const [liveWinRate, setLiveWinRate] = useState<number>(() => {
+    const saved = localStorage.getItem('quotex_live_win_rate');
+    return saved ? Math.min(100, Math.max(5, Number(saved))) : 20;
+  });
+
+  const handleSetLiveWinRate = (rate: number) => {
+    const clamped = Math.min(100, Math.max(5, rate));
+    setLiveWinRate(clamped);
+    try {
+      localStorage.setItem('quotex_live_win_rate', clamped.toString());
+    } catch {}
+  };
+
+  // Auth state with server session token
+  const [currentUser, setCurrentUser] = useState<UserAccount | null>(() => {
+    return apiService.getStoredUser();
+  });
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(() => {
+    return !apiService.getStoredUser();
+  });
+  const [authModalTab, setAuthModalTab] = useState<AuthTab>('register');
+
+  const handleLoginUser = (user: UserAccount, wallet?: { liveBalance: number; lockedBalance: number }) => {
+    setCurrentUser(user);
+    apiService.setStoredUser(user);
+
+    // Apply wallet balance immediately from authoritative server database
+    if (wallet && typeof wallet.liveBalance === 'number') {
+      setLiveBalance(wallet.liveBalance);
+      try {
+        localStorage.setItem(`quotex_live_balance_${user.id}`, wallet.liveBalance.toString());
+        localStorage.setItem('quotex_live_balance_strict', wallet.liveBalance.toString());
+      } catch {}
+    }
+
+    // Always fetch latest authoritative wallet balance and records from database
+    apiService.getWallet().then((res) => {
+      if (res.success && typeof res.wallet.liveBalance === 'number') {
+        setLiveBalance(res.wallet.liveBalance);
+        try {
+          localStorage.setItem(`quotex_live_balance_${user.id}`, res.wallet.liveBalance.toString());
+          localStorage.setItem('quotex_live_balance_strict', res.wallet.liveBalance.toString());
+        } catch {}
+      }
+    }).catch(() => {});
+
+    apiService.getMyDeposits().then((res) => {
+      if (res.success && res.deposits) {
+        setCustomerDeposits(res.deposits);
+        try {
+          localStorage.setItem('quotex_cached_customer_deposits', JSON.stringify(res.deposits));
+        } catch {}
+      }
+    }).catch(() => {});
+
+    apiService.getMyWithdrawals().then((res) => {
+      if (res.success && res.withdrawals) {
+        setCustomerWithdrawals(res.withdrawals);
+        try {
+          localStorage.setItem('quotex_cached_customer_withdrawals', JSON.stringify(res.withdrawals));
+        } catch {}
+      }
+    }).catch(() => {});
+
+    if (user.role === 'ADMIN') {
+      apiService.getAdminDeposits().then((res) => {
+        if (res.success && res.deposits) {
+          setAdminDeposits(res.deposits);
+          try {
+            localStorage.setItem('quotex_cached_admin_deposits', JSON.stringify(res.deposits));
+          } catch {}
+        }
+      }).catch(() => {});
+
+      apiService.getAdminWithdrawals().then((res) => {
+        if (res.success && res.withdrawals) {
+          setAdminWithdrawals(res.withdrawals);
+          try {
+            localStorage.setItem('quotex_cached_admin_withdrawals', JSON.stringify(res.withdrawals));
+          } catch {}
+        }
+      }).catch(() => {});
+    }
+  };
+
+  const handleLogoutUser = () => {
+    apiService.removeToken();
+    setCurrentUser(null);
+    setLiveBalance(0);
+    setCustomerDeposits([]);
+    setAdminDeposits([]);
+    setCustomerWithdrawals([]);
+    setAuthModalTab('login');
+    setIsAuthModalOpen(true);
+  };
+
+  const handleOpenAuth = (initialTab: AuthTab = 'login') => {
+    setAuthModalTab(initialTab);
+    setIsAuthModalOpen(true);
+  };
+
+  const activeBalance = isDemo ? demoBalance : liveBalance;
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+
+  // Chart configuration
+  const [chartType, setChartType] = useState<ChartType>('candles');
+  const [timeframe, setTimeframe] = useState<number>(() => {
+    if (typeof window !== 'undefined') {
+      const savedTf = localStorage.getItem('quotex_selected_timeframe');
+      if (savedTf) {
+        const parsed = parseInt(savedTf, 10);
+        if (!isNaN(parsed) && parsed > 0) return parsed;
+      }
+    }
+    return 5; // 5s candles default for fast action
+  });
+
+  // Candlestick data per asset - synchronized with real wall-clock intervals via otcChartStore
+  const [candles, setCandles] = useState<Candle[]>(() => {
+    const initialAsset = (() => {
+      if (typeof window !== 'undefined') {
+        const savedAssetId = localStorage.getItem('quotex_selected_asset_id');
+        if (savedAssetId) {
+          const found = ASSETS.find((a) => a.id === savedAssetId);
+          if (found) return found;
+        }
+      }
+      return ASSETS[0];
+    })();
+    const initialTf = (() => {
+      if (typeof window !== 'undefined') {
+        const savedTf = localStorage.getItem('quotex_selected_timeframe');
+        if (savedTf) {
+          const parsed = parseInt(savedTf, 10);
+          if (!isNaN(parsed) && parsed > 0) return parsed;
+        }
+      }
+      return 5;
+    })();
+    return otcChartStore.getCandles(initialAsset, initialTf);
+  });
+
+  // Current real-time prices map
+  const [currentPrices, setCurrentPrices] = useState<Record<string, number>>(() => {
+    const initialAsset = (() => {
+      if (typeof window !== 'undefined') {
+        const savedAssetId = localStorage.getItem('quotex_selected_asset_id');
+        if (savedAssetId) {
+          const found = ASSETS.find((a) => a.id === savedAssetId);
+          if (found) return found;
+        }
+      }
+      return ASSETS[0];
+    })();
+    return {
+      [initialAsset.id]: initialAsset.basePrice,
+    };
+  });
+
+  // Persist asset and timeframe selections across page refresh
+  useEffect(() => {
+    try {
+      localStorage.setItem('quotex_selected_asset_id', currentAsset.id);
+    } catch {}
+  }, [currentAsset.id]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('quotex_selected_timeframe', timeframe.toString());
+    } catch {}
+  }, [timeframe]);
+
+  // Trades
+  const [activeTrades, setActiveTrades] = useState<Trade[]>(() => {
+    const saved = localStorage.getItem('quotex_active_trades');
+    return saved ? JSON.parse(saved) : [];
+  });
+  const [closedTrades, setClosedTrades] = useState<Trade[]>(() => {
+    const saved = localStorage.getItem('quotex_closed_trades');
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  // Brief trade placement popup: appears once when trade is executed, then disappears automatically
+  const [placedTradeAlert, setPlacedTradeAlert] = useState<{
+    id: string;
+    assetName: string;
+    direction: TradeDirection;
+    amount: number;
+    duration: number;
+  } | null>(null);
+
+  // Indicators config - Default all OFF so user can enable whichever they want
+  const [indicators, setIndicators] = useState<IndicatorConfig>(() => {
+    const saved = localStorage.getItem('quotex_user_indicators_v2');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch {
+        // fallback
+      }
+    }
+    return {
+      sma: { enabled: false, period: 14, color: '#eab308' },
+      ema: { enabled: false, period: 20, color: '#38bdf8' },
+      bollinger: { enabled: false, period: 20, stdDev: 2, color: '#38bdf8' }, // Disabled by default
+      rsi: { enabled: false, period: 14 },
+      macd: { enabled: false, fast: 12, slow: 26, signal: 9 },
+    };
+  });
+
+  const handleUpdateIndicators = (newConfig: IndicatorConfig) => {
+    setIndicators(newConfig);
+    try {
+      localStorage.setItem('quotex_user_indicators_v2', JSON.stringify(newConfig));
+    } catch {}
+  };
+
+  // Modals
+  const [isGuideOpen, setIsGuideOpen] = useState<boolean>(false);
+  const [isDepositOpen, setIsDepositOpen] = useState<boolean>(false);
+  const [isMerchantPortalOpen, setIsMerchantPortalOpen] = useState<boolean>(false);
+  const [isSignalsOpen, setIsSignalsOpen] = useState<boolean>(false);
+  const [isIndicatorsOpen, setIsIndicatorsOpen] = useState<boolean>(false);
+  const [isLeaderboardOpen, setIsLeaderboardOpen] = useState<boolean>(false);
+  const [isMobileTradesOpen, setIsMobileTradesOpen] = useState<boolean>(false);
+  const [lowBalanceAlert, setLowBalanceAlert] = useState<string | null>(null);
+
+  // Real-Time Admin Deposit Notification System
+  const [liveDepositNotification, setLiveDepositNotification] = useState<DepositRequest | null>(null);
+  const knownPendingIdsRef = useRef<Set<string>>(new Set());
+  const knownPendingWithdrawalIdsRef = useRef<Set<string>>(new Set());
+  const isInitialLoadRef = useRef<boolean>(true);
+  const isInitialWithdrawalLoadRef = useRef<boolean>(true);
+
+  const [liveWithdrawalNotification, setLiveWithdrawalNotification] = useState<WithdrawalRequest | null>(null);
+  const activeTradesRef = useRef<Trade[]>([]);
+
+  // Customer's OWN deposit history (Rule 2: Customers can only see their own deposits)
+  const [customerDeposits, setCustomerDeposits] = useState<DepositRequest[]>(() => {
+    try {
+      const saved = localStorage.getItem('quotex_cached_customer_deposits');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  // Admin Deposits Queue (Rule 3 & 4: Only Admin can access all deposits to approve/reject)
+  const [adminDeposits, setAdminDeposits] = useState<DepositRequest[]>(() => {
+    try {
+      const saved = localStorage.getItem('quotex_cached_admin_deposits');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  // Admin Withdrawals Queue
+  const [adminWithdrawals, setAdminWithdrawals] = useState<WithdrawalRequest[]>(() => {
+    try {
+      const saved = localStorage.getItem('quotex_cached_admin_withdrawals');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const pendingDepositsCount = adminDeposits.filter((r) => r.status === 'PENDING').length;
+  const pendingWithdrawalsCount = adminWithdrawals.filter((w) => w.status === 'PENDING').length;
+  const pendingRequestsCount = pendingDepositsCount + pendingWithdrawalsCount;
+
+  // Trader Withdrawals Queue
+  const [customerWithdrawals, setCustomerWithdrawals] = useState<WithdrawalRequest[]>(() => {
+    try {
+      const saved = localStorage.getItem('quotex_cached_customer_withdrawals');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  // Server Session Initializer & Balance Fetcher
+  useEffect(() => {
+    async function initSession() {
+      if (apiService.getToken()) {
+        try {
+          const meRes = await apiService.getMe();
+          if (meRes.success && meRes.user) {
+            setCurrentUser(meRes.user);
+            setLiveBalance(meRes.wallet.liveBalance);
+            apiService.setStoredUser(meRes.user);
+
+            const myDeps = await apiService.getMyDeposits();
+            if (myDeps.success && Array.isArray(myDeps.deposits)) {
+              setCustomerDeposits((prev) => {
+                const serverMap = new Map(myDeps.deposits.map((d) => [d.id, d]));
+                const localPending = prev.filter((d) => d.status === 'PENDING' && !serverMap.has(d.id));
+                const merged = [...localPending, ...myDeps.deposits];
+                try { localStorage.setItem('quotex_cached_customer_deposits', JSON.stringify(merged)); } catch {}
+                return merged;
+              });
+            }
+
+            const myWiths = await apiService.getMyWithdrawals();
+            if (myWiths.success && Array.isArray(myWiths.withdrawals)) {
+              setCustomerWithdrawals((prev) => {
+                const serverMap = new Map(myWiths.withdrawals.map((w) => [w.id, w]));
+                const localPending = prev.filter((w) => w.status === 'PENDING' && !serverMap.has(w.id));
+                const merged = [...localPending, ...myWiths.withdrawals];
+                try { localStorage.setItem('quotex_cached_customer_withdrawals', JSON.stringify(merged)); } catch {}
+                return merged;
+              });
+            }
+
+            if (meRes.user.role === 'ADMIN') {
+              const allDeps = await apiService.getAdminDeposits();
+              if (allDeps.success && Array.isArray(allDeps.deposits)) {
+                setAdminDeposits((prev) => {
+                  const serverMap = new Map(allDeps.deposits.map((d) => [d.id, d]));
+                  const localPending = prev.filter((d) => d.status === 'PENDING' && !serverMap.has(d.id));
+                  const merged = [...localPending, ...allDeps.deposits];
+                  try { localStorage.setItem('quotex_cached_admin_deposits', JSON.stringify(merged)); } catch {}
+                  return merged;
+                });
+                const pending = allDeps.deposits.filter((d) => d.status === 'PENDING');
+                if (pending.length > 0) {
+                  setLiveDepositNotification(pending[0]);
+                }
+              }
+
+              const allWiths = await apiService.getAdminWithdrawals();
+              if (allWiths.success && Array.isArray(allWiths.withdrawals)) {
+                setAdminWithdrawals((prev) => {
+                  const serverMap = new Map(allWiths.withdrawals.map((w) => [w.id, w]));
+                  const localPending = prev.filter((w) => w.status === 'PENDING' && !serverMap.has(w.id));
+                  const merged = [...localPending, ...allWiths.withdrawals];
+                  try { localStorage.setItem('quotex_cached_admin_withdrawals', JSON.stringify(merged)); } catch {}
+                  return merged;
+                });
+                const pendingW = allWiths.withdrawals.filter((w) => w.status === 'PENDING');
+                if (pendingW.length > 0) {
+                  setLiveWithdrawalNotification(pendingW[0]);
+                }
+              }
+            }
+          }
+        } catch (err: any) {
+          if (err?.message?.includes('Authentication') || err?.message?.includes('expired') || err?.message?.includes('401')) {
+            apiService.removeToken();
+            setCurrentUser(null);
+            setLiveBalance(0);
+          }
+        }
+      }
+    }
+    initSession();
+
+    // Real-time server sync polling (checks database every 2.5 seconds for instant real-time notifications)
+    const syncInterval = setInterval(() => {
+      if (apiService.getToken()) {
+        const hasActiveLiveTrades = activeTradesRef.current.some(
+          (t) => !t.isDemo && t.accountType !== 'demo'
+        );
+        if (!hasActiveLiveTrades) {
+          apiService.getWallet().then((res) => {
+            if (res.success && typeof res.wallet.liveBalance === 'number') {
+              setLiveBalance(res.wallet.liveBalance);
+            }
+          }).catch(() => {});
+        }
+
+        apiService.getMyDeposits().then((res) => {
+          if (res.success && Array.isArray(res.deposits)) {
+            setCustomerDeposits((prev) => {
+              const serverMap = new Map(res.deposits.map((d) => [d.id, d]));
+              const localPending = prev.filter((d) => d.status === 'PENDING' && !serverMap.has(d.id));
+              const merged = [...localPending, ...res.deposits];
+              try {
+                localStorage.setItem('quotex_cached_customer_deposits', JSON.stringify(merged));
+              } catch {}
+              return merged;
+            });
+          }
+        }).catch(() => {});
+
+        apiService.getMyWithdrawals().then((res) => {
+          if (res.success && Array.isArray(res.withdrawals)) {
+            setCustomerWithdrawals((prev) => {
+              const serverMap = new Map(res.withdrawals.map((w) => [w.id, w]));
+              const localPending = prev.filter((w) => w.status === 'PENDING' && !serverMap.has(w.id));
+              const merged = [...localPending, ...res.withdrawals];
+              try {
+                localStorage.setItem('quotex_cached_customer_withdrawals', JSON.stringify(merged));
+              } catch {}
+              return merged;
+            });
+          }
+        }).catch(() => {});
+
+        const storedUser = apiService.getStoredUser();
+        if (storedUser?.role === 'ADMIN') {
+          // Poll Admin Deposits
+          apiService.getAdminDeposits().then((res) => {
+            if (res.success && Array.isArray(res.deposits)) {
+              setAdminDeposits((prev) => {
+                const serverMap = new Map(res.deposits.map((d) => [d.id, d]));
+                const localPending = prev.filter((d) => d.status === 'PENDING' && !serverMap.has(d.id));
+                const merged = [...localPending, ...res.deposits];
+                try {
+                  localStorage.setItem('quotex_cached_admin_deposits', JSON.stringify(merged));
+                } catch {}
+                return merged;
+              });
+
+              const pending = res.deposits.filter((d) => d.status === 'PENDING');
+
+              // Keep live deposit notification visible as long as any deposit is PENDING
+              if (pending.length > 0) {
+                setLiveDepositNotification((curr) => {
+                  if (curr && pending.some((p) => p.id === curr.id)) return curr;
+                  return pending[0];
+                });
+              } else {
+                setLiveDepositNotification(null);
+              }
+            }
+          }).catch(() => {});
+
+          // Poll Admin Withdrawals
+          apiService.getAdminWithdrawals().then((res) => {
+            if (res.success && Array.isArray(res.withdrawals)) {
+              setAdminWithdrawals((prev) => {
+                const serverMap = new Map(res.withdrawals.map((w) => [w.id, w]));
+                const localPending = prev.filter((w) => w.status === 'PENDING' && !serverMap.has(w.id));
+                const merged = [...localPending, ...res.withdrawals];
+                try {
+                  localStorage.setItem('quotex_cached_admin_withdrawals', JSON.stringify(merged));
+                } catch {}
+                return merged;
+              });
+
+              const pendingW = res.withdrawals.filter((w) => w.status === 'PENDING');
+              if (pendingW.length > 0) {
+                setLiveWithdrawalNotification((curr) => {
+                  if (curr && pendingW.some((w) => w.id === curr.id)) return curr;
+                  return pendingW[0];
+                });
+              } else {
+                setLiveWithdrawalNotification(null);
+              }
+            }
+          }).catch(() => {});
+        }
+      }
+    }, 2500);
+
+    return () => clearInterval(syncInterval);
+  }, []);
+
+  // Sync balances & trades to localStorage
+  useEffect(() => {
+    localStorage.setItem('quotex_account_mode_v2', isDemo ? 'demo' : 'live');
+  }, [isDemo]);
+
+  useEffect(() => {
+    localStorage.setItem('quotex_demo_balance', demoBalance.toString());
+  }, [demoBalance]);
+
+  useEffect(() => {
+    if (currentUser) {
+      try {
+        localStorage.setItem(`quotex_live_balance_${currentUser.id}`, liveBalance.toString());
+        localStorage.setItem('quotex_live_balance_strict', liveBalance.toString());
+      } catch {}
+    }
+  }, [liveBalance, currentUser]);
+
+  useEffect(() => {
+    activeTradesRef.current = activeTrades;
+    localStorage.setItem('quotex_active_trades', JSON.stringify(activeTrades));
+  }, [activeTrades]);
+
+  useEffect(() => {
+    localStorage.setItem('quotex_closed_trades', JSON.stringify(closedTrades));
+  }, [closedTrades]);
+
+  // When asset or timeframe changes, load synchronized continuous series from store
+  useEffect(() => {
+    const series = otcChartStore.getCandles(currentAsset, timeframe);
+    setCandles(series);
+    if (series.length > 0) {
+      const lastPrice = series[series.length - 1].close;
+      setCurrentPrices((prev) => ({
+        ...prev,
+        [currentAsset.id]: lastPrice,
+      }));
+    }
+  }, [currentAsset, timeframe]);
+
+  // Market Tick Simulation Loop - Quotex OTC engine with zero-drift wall-clock alignment
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const now = Date.now();
+      setCandles((prev) => {
+        if (!prev || prev.length === 0) return prev;
+        const result = processMarketTick(prev, currentAsset, timeframe, now, activeTrades, liveWinRate);
+        otcChartStore.updateCandles(currentAsset.id, timeframe, result.candles);
+        setCurrentPrices((curr) => ({
+          ...curr,
+          [currentAsset.id]: result.latestPrice,
+        }));
+        return result.candles;
+      });
+    }, 180);
+
+    return () => clearInterval(interval);
+  }, [currentAsset, timeframe, activeTrades, liveWinRate]);
+
+  // Active Trade Resolution Loop
+  useEffect(() => {
+    const checkInterval = setInterval(() => {
+      const now = Date.now();
+      const expiredList: Trade[] = [];
+      const remainingList: Trade[] = [];
+
+      activeTrades.forEach((trade) => {
+        if (now >= trade.expireTime) {
+          expiredList.push(trade);
+        } else {
+          remainingList.push(trade);
+        }
+      });
+
+      if (expiredList.length > 0) {
+        setActiveTrades(remainingList);
+
+        expiredList.forEach((trade) => {
+          // Exact current price on chart when trade expired
+          const closePrice = currentPrices[trade.assetId] || trade.entryPrice;
+          let status: Trade['status'] = 'LOST';
+          let payout = 0;
+
+          // STRICT BINARY OPTIONS RULES (NO TIE REFUNDS! If not won, it is strictly LOST):
+          if (trade.direction === 'UP') {
+            if (closePrice > trade.entryPrice) {
+              status = 'WON';
+              payout = trade.amount * (trade.payoutPercent / 100);
+            } else {
+              status = 'LOST';
+              payout = 0;
+            }
+          } else {
+            // DOWN
+            if (closePrice < trade.entryPrice) {
+              status = 'WON';
+              payout = trade.amount * (trade.payoutPercent / 100);
+            } else {
+              status = 'LOST';
+              payout = 0;
+            }
+          }
+
+          // STRICT ISOLATION: "Jo demo trad hu os ka profit demo mai hi rhy live mai na jai or live ka profit hu wo live mai rhy"
+          const isThisTradeDemo = trade.accountType ? trade.accountType === 'demo' : (trade.isDemo !== undefined ? trade.isDemo : isDemo);
+
+          if (status === 'WON') {
+            if (isThisTradeDemo) {
+              // Demo profit strictly stays in Demo Account (stake + profit credited)
+              setDemoBalance((prev) => {
+                const next = prev + trade.amount + payout;
+                try { localStorage.setItem('quotex_demo_balance', next.toString()); } catch {}
+                return next;
+              });
+            } else {
+              // Live profit strictly stays in Live Account (stake + profit credited)
+              setLiveBalance((prev) => {
+                const next = prev + trade.amount + payout;
+                try {
+                  if (currentUser) {
+                    localStorage.setItem(`quotex_live_balance_${currentUser.id}`, next.toString());
+                  }
+                  localStorage.setItem('quotex_live_balance_strict', next.toString());
+                } catch {}
+                return next;
+              });
+              if (apiService.getToken()) {
+                apiService.resolveTrade('TRADE-' + trade.id + '-WIN', trade.amount + payout).then((res) => {
+                  if (res.success && typeof res.liveBalance === 'number') {
+                    setLiveBalance(res.liveBalance);
+                    try {
+                      if (currentUser) {
+                        localStorage.setItem(`quotex_live_balance_${currentUser.id}`, res.liveBalance.toString());
+                      }
+                      localStorage.setItem('quotex_live_balance_strict', res.liveBalance.toString());
+                    } catch {}
+                  }
+                }).catch(() => {});
+              }
+            }
+            soundManager.playTradeWon();
+            confetti({
+              particleCount: 50,
+              spread: 60,
+              origin: { y: 0.7 },
+              colors: isThisTradeDemo
+                ? ['#38bdf8', '#0ea5e9', '#93c5fd', '#ffffff'] // Demo cyan/blue confetti
+                : ['#00e676', '#10b981', '#fbbf24', '#ffffff'], // Live green/gold confetti
+            });
+          } else {
+            // Trade is LOST:
+            // The stake was already deducted upon trade entry.
+            // Under NO circumstance should lost trade payment be returned to account!
+            soundManager.playTradeLost();
+          }
+
+          const resolvedTrade: Trade = {
+            ...trade,
+            closePrice,
+            status,
+            payoutAmount: payout,
+            accountType: isThisTradeDemo ? 'demo' : 'live',
+            isDemo: isThisTradeDemo,
+          };
+
+          setClosedTrades((prev) => [resolvedTrade, ...prev]);
+        });
+      }
+    }, 80);
+
+    return () => clearInterval(checkInterval);
+  }, [activeTrades, currentPrices, liveWinRate, isDemo]);
+
+  // Execute Trade Handler
+  const handleExecuteTrade = (direction: TradeDirection, amount: number, durationSeconds: number) => {
+    // Registration & Login strictly mandatory for BOTH Demo and Live trades as requested
+    if (!currentUser || !apiService.getToken()) {
+      setLowBalanceAlert(
+        lang === 'ur'
+          ? 'Registration lazmi hai! Demo ya Live trade lagane ke liye pehle apna account Register karein.'
+          : 'Registration required! Please Register or Log in to trade.'
+      );
+      setTimeout(() => setLowBalanceAlert(null), 4000);
+      setAuthModalTab('register');
+      setIsAuthModalOpen(true);
+      return;
+    }
+
+    if (activeBalance < amount) {
+      if (!isDemo && activeBalance === 0) {
+        setLowBalanceAlert(
+          lang === 'ur'
+            ? 'Live Account me $0.00 hain! Deposit karein ya practice ke liye Demo Account ($10,000) select karein.'
+            : 'Live Balance is $0.00! Please Deposit or switch to Demo Account ($10,000) to practice.'
+        );
+      } else {
+        setLowBalanceAlert(
+          lang === 'ur'
+            ? `Kam Balance! Aapke pass sirf $${activeBalance.toFixed(2)} hain.`
+            : `Insufficient balance! You only have $${activeBalance.toFixed(2)}.`
+        );
+      }
+      setTimeout(() => setLowBalanceAlert(null), 4000);
+      return;
+    }
+
+    const currentPrice = currentPrices[currentAsset.id] || currentAsset.basePrice;
+    const now = Date.now();
+
+    const newTrade: Trade = {
+      id: `trade-${now}-${Math.random().toString(36).substr(2, 5)}`,
+      assetId: currentAsset.id,
+      assetName: currentAsset.name,
+      direction,
+      amount,
+      payoutPercent: currentAsset.payout,
+      entryPrice: currentPrice,
+      entryTime: now,
+      durationSeconds,
+      expireTime: now + durationSeconds * 1000,
+      status: 'ACTIVE',
+      payoutAmount: 0,
+      accountType: isDemo ? 'demo' : 'live',
+      isDemo: isDemo,
+    };
+
+    if (isDemo) {
+      setDemoBalance((prev) => {
+        const next = Math.max(0, prev - amount);
+        try { localStorage.setItem('quotex_demo_balance', next.toString()); } catch {}
+        return next;
+      });
+    } else {
+      setLiveBalance((prev) => {
+        const next = Math.max(0, prev - amount);
+        try {
+          if (currentUser) {
+            localStorage.setItem(`quotex_live_balance_${currentUser.id}`, next.toString());
+          }
+          localStorage.setItem('quotex_live_balance_strict', next.toString());
+        } catch {}
+        return next;
+      });
+      if (apiService.getToken()) {
+        apiService.resolveTrade('TRADE-' + newTrade.id + '-STAKE', -amount).then((res) => {
+          if (res.success && typeof res.liveBalance === 'number') {
+            setLiveBalance(res.liveBalance);
+            try {
+              if (currentUser) {
+                localStorage.setItem(`quotex_live_balance_${currentUser.id}`, res.liveBalance.toString());
+              }
+              localStorage.setItem('quotex_live_balance_strict', res.liveBalance.toString());
+            } catch {}
+          }
+        }).catch((err) => {
+          if (err?.message?.includes('Authentication required')) {
+            handleOpenAuth('login');
+          }
+        });
+      }
+    }
+
+    soundManager.playTradePlaced();
+    setActiveTrades((prev) => [...prev, newTrade]);
+
+    // Show temporary trade placement toast once, then automatically disappear from screen
+    setPlacedTradeAlert({
+      id: newTrade.id,
+      assetName: currentAsset.name,
+      direction,
+      amount,
+      duration: durationSeconds,
+    });
+    setTimeout(() => {
+      setPlacedTradeAlert((curr) => (curr?.id === newTrade.id ? null : curr));
+    }, 2500);
+  };
+
+  // Reset Demo Balance only
+  const handleResetBalance = () => {
+    setDemoBalance(10000);
+  };
+
+  const toggleSound = () => {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    soundManager.soundEnabled = next;
+  };
+
+  // Broker Merchant / Admin Handlers (Strict Server-Side Authorization!)
+  const handleSubmitDepositRequest = async (
+    amount: number,
+    txId: string,
+    method: string,
+    methodId: string,
+    screenshotData?: string,
+    aiVerification?: AiVerificationResult
+  ) => {
+    try {
+      const cleanTxId = txId.trim().toUpperCase();
+      if (!cleanTxId || cleanTxId === 'TID-FAILED') {
+        alert(lang === 'ur' ? 'Baraye meharbani payment slip ka asal Transaction ID (TID) darj karein.' : 'Please enter an authentic Transaction ID.');
+        return;
+      }
+
+      const res = await apiService.submitDeposit({
+        amount,
+        txId: cleanTxId,
+        method,
+        methodId,
+        screenshotData,
+        aiVerification,
+      });
+
+      if (res.success && res.deposit) {
+        setCustomerDeposits((prev) => {
+          const exists = prev.some((d) => d.id === res.deposit.id);
+          const updated = exists ? prev.map((d) => (d.id === res.deposit.id ? res.deposit : d)) : [res.deposit, ...prev];
+          try {
+            localStorage.setItem('quotex_cached_customer_deposits', JSON.stringify(updated));
+          } catch {}
+          return updated;
+        });
+
+        sendDepositOrderEmail(res.deposit);
+
+        // Keep current balance unchanged until Admin approves
+        if (currentUser?.role === 'ADMIN') {
+          setAdminDeposits((prev) => {
+            const exists = prev.some((d) => d.id === res.deposit.id);
+            const updated = exists ? prev.map((d) => (d.id === res.deposit.id ? res.deposit : d)) : [res.deposit, ...prev];
+            try {
+              localStorage.setItem('quotex_cached_admin_deposits', JSON.stringify(updated));
+            } catch {}
+            return updated;
+          });
+          setLiveDepositNotification(res.deposit);
+        }
+
+        setEmailActionBanner({
+          type: 'info',
+          title: '⏳ DEPOSIT REQUEST SUBMITTED (PENDING ADMIN APPROVAL)',
+          message: `$${amount.toLocaleString(undefined, { minimumFractionDigits: 2 })} ki deposit request Admin ko bhej di gayi hai. Admin review aur approval ke baad aapke Live Account me balance foran shamil ho jayega.`,
+        });
+      }
+    } catch (err: any) {
+      alert(err.message || 'Deposit submission failed.');
+    }
+  };
+
+  const handleApproveDeposit = async (requestId: string) => {
+    try {
+      const res = await apiService.approveDeposit(requestId);
+      if (res.success) {
+        // Refresh admin deposits
+        const depsRes = await apiService.getAdminDeposits();
+        if (depsRes.success) setAdminDeposits(depsRes.deposits);
+
+        // Sync live wallet balance from server
+        const walletRes = await apiService.getWallet();
+        if (walletRes.success) {
+          setLiveBalance(walletRes.wallet.liveBalance);
+        }
+
+        setIsDemo(false);
+        setLowBalanceAlert(null);
+
+        confetti({
+          particleCount: 100,
+          spread: 80,
+          origin: { y: 0.6 },
+        });
+
+        setEmailActionBanner({
+          type: 'success',
+          title: '✅ DEPOSIT APPROVED & CREDITED (ADMIN VERIFIED)!',
+          message: res.message,
+        });
+      }
+    } catch (err: any) {
+      alert(err.message || 'Approval failed.');
+    }
+  };
+
+  const handleRejectDeposit = async (requestId: string, reason?: string) => {
+    try {
+      const res = await apiService.rejectDeposit(requestId, reason);
+      if (res.success) {
+        const depsRes = await apiService.getAdminDeposits();
+        if (depsRes.success) setAdminDeposits(depsRes.deposits);
+
+        setEmailActionBanner({
+          type: 'reject',
+          title: '❌ DEPOSIT ORDER REJECTED',
+          message: res.message,
+        });
+      }
+    } catch (err: any) {
+      console.warn('Rejection error:', err);
+      setEmailActionBanner({
+        type: 'reject',
+        title: '⚠️ REJECTION NOTICE',
+        message: err.message || 'Deposit rejection failed.',
+      });
+      throw err;
+    }
+  };
+
+  // User Withdrawal Handlers: Minimum $50, Enters PENDING immediately on server
+  const handleRequestWithdrawal = async (
+    amount: number,
+    method: string,
+    methodId: string,
+    destinationAccount: string,
+    accountTitle?: string
+  ) => {
+    if (amount < 50) {
+      alert(lang === 'ur' ? '⚠️ Minimum withdrawal limit $50 hai. Kam az kam $50 ka withdraw lagayein.' : '⚠️ Minimum withdrawal is $50.');
+      return;
+    }
+    if (amount > liveBalance) {
+      alert(lang === 'ur' ? `⚠️ Ghalti! Live Account me balance kam hai. Aapke paas sirf $${liveBalance.toFixed(2)} hain.` : `⚠️ Insufficient balance! You only have $${liveBalance.toFixed(2)}.`);
+      return;
+    }
+
+    try {
+      const res = await apiService.requestWithdrawal({
+        amount,
+        method,
+        methodId,
+        destinationAccount,
+        accountTitle,
+      });
+
+      if (res.success) {
+        setCustomerWithdrawals((prev) => {
+          const exists = prev.some((w) => w.id === res.withdrawal.id);
+          const updated = exists ? prev.map((w) => (w.id === res.withdrawal.id ? res.withdrawal : w)) : [res.withdrawal, ...prev];
+          try {
+            localStorage.setItem('quotex_cached_customer_withdrawals', JSON.stringify(updated));
+          } catch {}
+          return updated;
+        });
+
+        if (currentUser?.role === 'ADMIN') {
+          setAdminWithdrawals((prev) => {
+            const exists = prev.some((w) => w.id === res.withdrawal.id);
+            const updated = exists ? prev.map((w) => (w.id === res.withdrawal.id ? res.withdrawal : w)) : [res.withdrawal, ...prev];
+            try {
+              localStorage.setItem('quotex_cached_admin_withdrawals', JSON.stringify(updated));
+            } catch {}
+            return updated;
+          });
+          setLiveWithdrawalNotification(res.withdrawal);
+        }
+        setLiveBalance(res.liveBalance);
+
+        setEmailActionBanner({
+          type: 'success',
+          title: '⏳ WITHDRAWAL PENDING!',
+          message: `$${amount.toLocaleString(undefined, { minimumFractionDigits: 2 })} ka withdraw (${method}) server par pending darj ho gaya hai. Aap kisi bhi waqt isko Cancel karke raqam wapis le kar dobara trade kar sakte hain!`,
+        });
+      }
+    } catch (err: any) {
+      alert(err.message || 'Withdrawal request failed.');
+    }
+  };
+
+  const handleCancelWithdrawal = async (withdrawalId: string) => {
+    try {
+      const res = await apiService.cancelWithdrawal(withdrawalId);
+      if (res.success) {
+        setLiveBalance(res.liveBalance);
+        const updatedWiths = await apiService.getMyWithdrawals();
+        if (updatedWiths.success) setCustomerWithdrawals(updatedWiths.withdrawals);
+
+        confetti({
+          particleCount: 80,
+          spread: 70,
+          origin: { y: 0.6 },
+        });
+
+        setEmailActionBanner({
+          type: 'success',
+          title: '✅ WITHDRAWAL CANCEL HO GAYA!',
+          message: res.message,
+        });
+      }
+    } catch (err: any) {
+      alert(err.message || 'Withdrawal cancellation failed.');
+    }
+  };
+
+  // Admin Withdrawal Handlers: Approve (Status -> Success/Approved) or Reject (Refunds locked funds)
+  const handleApproveWithdrawal = async (withdrawalId: string, note?: string) => {
+    try {
+      const res = await apiService.approveWithdrawal(withdrawalId, note);
+      if (res.success) {
+        const withsRes = await apiService.getAdminWithdrawals();
+        if (withsRes.success) setAdminWithdrawals(withsRes.withdrawals);
+
+        confetti({
+          particleCount: 80,
+          spread: 70,
+          origin: { y: 0.6 },
+        });
+
+        setEmailActionBanner({
+          type: 'success',
+          title: '✅ WITHDRAWAL APPROVED & SUCCESSFUL!',
+          message: res.message || 'Withdrawal request approved successfully.',
+        });
+      }
+    } catch (err: any) {
+      alert(err.message || 'Withdrawal approval failed.');
+    }
+  };
+
+  const handleRejectWithdrawal = async (withdrawalId: string, reason?: string) => {
+    try {
+      const res = await apiService.rejectWithdrawal(withdrawalId, reason);
+      if (res.success) {
+        const withsRes = await apiService.getAdminWithdrawals();
+        if (withsRes.success) setAdminWithdrawals(withsRes.withdrawals);
+
+        // Also refresh user balance in case admin rejected current user's withdrawal
+        const walletRes = await apiService.getWallet();
+        if (walletRes.success) setLiveBalance(walletRes.wallet.liveBalance);
+
+        setEmailActionBanner({
+          type: 'reject',
+          title: '❌ WITHDRAWAL REJECTED & REFUNDED',
+          message: res.message || 'Withdrawal rejected and amount refunded to customer live balance.',
+        });
+      }
+    } catch (err: any) {
+      alert(err.message || 'Withdrawal rejection failed.');
+    }
+  };
+
+  // Pending deposit and withdrawal notifications stay visible until approved, rejected, or action is taken by admin
+
+  // Listen for Email Review / Admin Action Links (?adminAction=review&depositId=... or ?action=approve)
+  // SECURITY FIX: Never directly mutate balance from URL parameters! Require Admin authentication!
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const adminAction = params.get('adminAction');
+    const action = params.get('action');
+    const depositId = params.get('depositId') || params.get('id');
+
+    if (adminAction || action === 'approve' || action === 'reject' || depositId) {
+      // Open the Admin Deposit Control Center where Admin must authenticate to review & approve
+      setIsMerchantPortalOpen(true);
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, []);
+
+  return (
+    <div className="flex flex-col h-[100dvh] w-full max-w-full bg-[#0d111a] text-slate-100 overflow-hidden font-sans select-none fixed inset-0">
+      {/* Top Header */}
+      <Header
+        assets={assets}
+        currentAsset={currentAsset}
+        onSelectAsset={(a) => setCurrentAsset(a)}
+        balance={activeBalance}
+        demoBalance={demoBalance}
+        liveBalance={liveBalance}
+        onResetBalance={handleResetBalance}
+        isDemo={isDemo}
+        onSelectAccountType={(demo) => setIsDemo(demo)}
+        onOpenDeposit={() => setIsDepositOpen(true)}
+        onOpenMerchantPortal={() => setIsMerchantPortalOpen(true)}
+        pendingRequestsCount={pendingRequestsCount}
+        onOpenSignals={() => setIsSignalsOpen(true)}
+        onOpenLeaderboard={() => setIsLeaderboardOpen(true)}
+        onOpenGuide={() => setIsGuideOpen(true)}
+        lang={lang}
+        onToggleLang={() => setLang(lang === 'ur' ? 'en' : 'ur')}
+        currentUser={currentUser}
+        onOpenAuth={handleOpenAuth}
+        onLogout={handleLogoutUser}
+      />
+
+      {/* Email Approval/Rejection Banner (Triggered via tardingquotex614@gmail.com link) */}
+      {emailActionBanner && (
+        <div
+          className={`px-4 py-3 border-b flex items-center justify-between text-xs animate-in slide-in-from-top-2 shadow-lg z-50 ${
+            emailActionBanner.type === 'success'
+              ? 'bg-emerald-950/95 border-emerald-500 text-emerald-200'
+              : emailActionBanner.type === 'info'
+              ? 'bg-amber-950/95 border-amber-500 text-amber-200'
+              : 'bg-rose-950/95 border-rose-500 text-rose-200'
+          }`}
+        >
+          <div className="flex items-center gap-2.5">
+            <span className="text-xl">
+              {emailActionBanner.type === 'success' ? '🎉' : emailActionBanner.type === 'info' ? '⏳' : '❌'}
+            </span>
+            <div>
+              <div className="font-black text-xs sm:text-sm text-white tracking-wide">
+                {emailActionBanner.title}
+              </div>
+              <div className="text-[11px] sm:text-xs opacity-90 mt-0.5">{emailActionBanner.message}</div>
+            </div>
+          </div>
+          <button
+            onClick={() => setEmailActionBanner(null)}
+            className="px-2.5 py-1 rounded-lg bg-black/40 hover:bg-black/60 text-white font-bold text-xs cursor-pointer ml-3 shrink-0 border border-white/20"
+          >
+            ✕ Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Low balance alert notification */}
+      {lowBalanceAlert && (
+        <div className="bg-amber-500/20 border-b border-amber-500/40 px-4 py-2 flex items-center justify-between text-xs text-amber-300 animate-in fade-in">
+          <span>⚠️ {lowBalanceAlert}</span>
+          <div className="flex items-center gap-2">
+            {!isDemo && (
+              <button
+                onClick={() => {
+                  setIsDemo(true);
+                  setLowBalanceAlert(null);
+                }}
+                className="px-2 py-0.5 rounded bg-amber-500 text-slate-950 font-bold text-[11px]"
+              >
+                Switch to Demo ($10,000)
+              </button>
+            )}
+            <button
+              onClick={() => setIsDepositOpen(true)}
+              className="px-2 py-0.5 rounded bg-emerald-500 text-slate-950 font-bold text-[11px]"
+            >
+              Deposit Now
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Live Real-Time Deposit Alert Notification Card for Admin */}
+      {liveDepositNotification && (
+        <div className="fixed top-14 sm:top-16 right-2 sm:right-6 z-[9999] max-w-sm w-[92vw] sm:w-96 bg-[#121622]/95 border-2 border-emerald-500 rounded-2xl shadow-2xl p-3.5 backdrop-blur-md animate-in slide-in-from-top-4 duration-300">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center shrink-0">
+              <span className="text-xl animate-bounce">💰</span>
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[10px] uppercase font-black tracking-wider text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded-full border border-emerald-500/30">
+                  New Deposit Received
+                </span>
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
+              </div>
+              <p className="font-mono font-black text-white text-base mt-1">
+                +${liveDepositNotification.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              </p>
+              <p className="text-xs text-slate-300 font-semibold truncate">
+                Via {liveDepositNotification.method} • TID: <span className="font-mono text-amber-300">{liveDepositNotification.txId}</span>
+              </p>
+              <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                Customer: {liveDepositNotification.userEmail || 'Client Account'}
+              </p>
+              <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
+                <button
+                  onClick={async () => {
+                    await handleApproveDeposit(liveDepositNotification.id);
+                  }}
+                  className="flex-1 py-1.5 px-2.5 rounded-xl bg-[#00e676] hover:bg-[#00c853] text-slate-950 font-black text-xs transition cursor-pointer text-center shadow-md shadow-emerald-500/20 active:scale-95"
+                >
+                  ✓ Approve & Credit
+                </button>
+                <button
+                  onClick={async () => {
+                    await handleRejectDeposit(liveDepositNotification.id, 'Payment slip unverified');
+                  }}
+                  className="py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-rose-950/60 hover:text-rose-300 text-slate-300 font-bold text-xs border border-slate-700 transition cursor-pointer"
+                >
+                  ✕ Reject
+                </button>
+                <button
+                  onClick={() => setIsMerchantPortalOpen(true)}
+                  className="py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs border border-slate-700 transition cursor-pointer"
+                  title="View full slip and details in admin portal"
+                >
+                  Slip →
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Live Real-Time Withdrawal Alert Notification Card for Admin */}
+      {liveWithdrawalNotification && (
+        <div className="fixed top-14 sm:top-16 right-2 sm:right-6 z-[9999] max-w-sm w-[92vw] sm:w-96 bg-[#16131f]/95 border-2 border-amber-500 rounded-2xl shadow-2xl p-3.5 backdrop-blur-md animate-in slide-in-from-top-4 duration-300">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center shrink-0">
+              <span className="text-xl animate-pulse">💸</span>
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[10px] uppercase font-black tracking-wider text-amber-400 bg-amber-500/15 px-2 py-0.5 rounded-full border border-amber-500/30">
+                  New Withdrawal Request
+                </span>
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping" />
+              </div>
+              <p className="font-mono font-black text-white text-base mt-1">
+                -${liveWithdrawalNotification.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              </p>
+              <p className="text-xs text-slate-300 font-semibold truncate">
+                Via {liveWithdrawalNotification.method}
+              </p>
+              <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                To Account: <span className="font-mono text-amber-300">{liveWithdrawalNotification.destinationAccount}</span>
+              </p>
+              <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
+                <button
+                  onClick={async () => {
+                    await handleApproveWithdrawal(liveWithdrawalNotification.id);
+                  }}
+                  className="flex-1 py-1.5 px-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs transition cursor-pointer text-center shadow-md shadow-emerald-500/20 active:scale-95"
+                >
+                  ✓ Approve Payout
+                </button>
+                <button
+                  onClick={async () => {
+                    await handleRejectWithdrawal(liveWithdrawalNotification.id, 'Account verification required');
+                  }}
+                  className="py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-rose-950/60 hover:text-rose-300 text-slate-300 font-bold text-xs border border-slate-700 transition cursor-pointer"
+                >
+                  ✕ Reject
+                </button>
+                <button
+                  onClick={() => setIsMerchantPortalOpen(true)}
+                  className="py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-750 text-white font-bold text-xs transition cursor-pointer"
+                >
+                  Details →
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Main Workspace: Chart + Trade Sidebar */}
+      <div className="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden relative">
+        {/* Left / Center Area: Candlestick Chart + Trades Drawer */}
+        <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+          <div className="flex-1 min-h-0 relative">
+            <TradingChart
+              candles={currentUser ? candles : []}
+              asset={currentAsset}
+              assets={assets}
+              onSelectAsset={(a) => setCurrentAsset(a)}
+              activeTrades={activeTrades}
+              chartType={chartType}
+              setChartType={setChartType}
+              timeframe={timeframe}
+              setTimeframe={setTimeframe}
+              indicators={indicators}
+              onOpenIndicators={() => setIsIndicatorsOpen(true)}
+              onOpenLeaderboard={() => setIsLeaderboardOpen(true)}
+            />
+
+            {/* Registration Required Market Gate Overlay - Market & Candles locked until registered */}
+            {!currentUser && (
+              <div className="absolute inset-0 z-40 bg-[#0c0f17]/95 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center select-none animate-in fade-in">
+                <div className="w-16 h-16 rounded-2xl bg-emerald-500/15 border-2 border-emerald-500/40 flex items-center justify-center mb-4 shadow-xl shadow-emerald-500/10">
+                  <span className="text-3xl">🔒</span>
+                </div>
+                <h3 className="text-xl sm:text-2xl font-black text-white tracking-wide mb-2">
+                  Market Locked • Registration Required
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-300 max-w-md leading-relaxed mb-6 font-medium">
+                  Market khulne aur live candles dekhne se pehle registration lazmi hai. Practice Demo ($10,000) ya Live trading shuru karne ke liye pehle apna muft account register karein.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <button
+                    onClick={() => {
+                      setAuthModalTab('register');
+                      setIsAuthModalOpen(true);
+                    }}
+                    className="px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-400 hover:from-emerald-400 hover:to-emerald-300 text-slate-950 font-black text-sm transition shadow-xl shadow-emerald-500/25 active:scale-95 cursor-pointer flex items-center gap-2"
+                  >
+                    <span>🚀 Free Registration Karein (Sign Up)</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setAuthModalTab('login');
+                      setIsAuthModalOpen(true);
+                    }}
+                    className="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm border border-slate-700 transition active:scale-95 cursor-pointer"
+                  >
+                    Login (Sign In)
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Brief Trade Placement Alert: Pops up once when trade is executed, then disappears automatically after 2.5s */}
+            {placedTradeAlert && (
+              <div className="absolute bottom-3 right-3 sm:bottom-12 sm:right-24 z-30 pointer-events-none max-w-[85vw] animate-in slide-in-from-bottom-2 fade-in duration-200">
+                <div className="flex items-center gap-2.5 bg-[#121622]/95 border border-emerald-500/70 px-3.5 py-2 rounded-xl shadow-2xl backdrop-blur-md">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
+                  <span className="font-bold text-white text-xs">{placedTradeAlert.assetName}</span>
+                  <span className={`text-xs font-black ${placedTradeAlert.direction === 'UP' ? 'text-emerald-400' : 'text-rose-400'}`}>
+                    {placedTradeAlert.direction === 'UP' ? '▲ CALL' : '▼ PUT'} ${placedTradeAlert.amount}
+                  </span>
+                  <div className="flex items-center gap-1 font-mono font-bold text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded-lg text-[11px] border border-emerald-500/30">
+                    <span>✓ Placed ({placedTradeAlert.duration}s)</span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Active Trades & History Drawer */}
+          <TradesDrawer
+            activeTrades={activeTrades}
+            closedTrades={closedTrades}
+            lang={lang}
+            currentPrices={currentPrices}
+            isOpenMobile={isMobileTradesOpen}
+            onCloseMobile={() => setIsMobileTradesOpen(false)}
+          />
+        </div>
+
+        {/* Right Sidebar: Execution Panel (Desktop Only) */}
+        <TradeSidebar
+          asset={currentAsset}
+          balance={activeBalance}
+          lang={lang}
+          onExecuteTrade={handleExecuteTrade}
+          soundEnabled={soundEnabled}
+          onToggleSound={toggleSound}
+          timeframe={timeframe}
+        />
+      </div>
+
+      {/* Quotex Mobile Dock: Execution Controls at Bottom of Mobile Screen */}
+      <MobileTradeBar
+        asset={currentAsset}
+        balance={activeBalance}
+        isDemo={isDemo}
+        onToggleAccount={() => setIsDemo(!isDemo)}
+        onOpenDeposit={() => setIsDepositOpen(true)}
+        lang={lang}
+        onExecuteTrade={handleExecuteTrade}
+        soundEnabled={soundEnabled}
+        onToggleSound={toggleSound}
+        activeTradesCount={activeTrades.length}
+        onToggleTradesDrawer={() => setIsMobileTradesOpen(true)}
+        onOpenLeaderboard={() => setIsLeaderboardOpen(true)}
+        timeframe={timeframe}
+      />
+
+      {/* Modals */}
+      <QuotexInfoModal
+        isOpen={isGuideOpen}
+        onClose={() => setIsGuideOpen(false)}
+        lang={lang}
+      />
+
+      <DepositModal
+        isOpen={isDepositOpen}
+        onClose={() => setIsDepositOpen(false)}
+        lang={lang}
+        onSubmitDepositRequest={handleSubmitDepositRequest}
+        onRequestWithdrawal={handleRequestWithdrawal}
+        onCancelWithdrawal={handleCancelWithdrawal}
+        withdrawals={currentUser?.role === 'ADMIN' ? (adminWithdrawals.length > 0 ? adminWithdrawals : customerWithdrawals) : customerWithdrawals}
+        currentBalance={isDemo ? demoBalance : liveBalance}
+        depositRequests={currentUser?.role === 'ADMIN' ? (adminDeposits.length > 0 ? adminDeposits : customerDeposits) : customerDeposits}
+        onOpenMerchantPortal={currentUser?.role === 'ADMIN' ? () => setIsMerchantPortalOpen(true) : undefined}
+        pendingRequestsCount={pendingRequestsCount}
+        onRefreshData={() => {
+          apiService.getMyDeposits().then((res) => {
+            if (res.success && res.deposits) {
+              setCustomerDeposits(res.deposits);
+              try {
+                localStorage.setItem('quotex_cached_customer_deposits', JSON.stringify(res.deposits));
+              } catch {}
+            }
+          }).catch(() => {});
+          apiService.getMyWithdrawals().then((res) => {
+            if (res.success && res.withdrawals) {
+              setCustomerWithdrawals(res.withdrawals);
+              try {
+                localStorage.setItem('quotex_cached_customer_withdrawals', JSON.stringify(res.withdrawals));
+              } catch {}
+            }
+          }).catch(() => {});
+          if (currentUser?.role === 'ADMIN') {
+            apiService.getAdminDeposits().then((res) => {
+              if (res.success && res.deposits) {
+                setAdminDeposits(res.deposits);
+                try {
+                  localStorage.setItem('quotex_cached_admin_deposits', JSON.stringify(res.deposits));
+                } catch {}
+              }
+            }).catch(() => {});
+            apiService.getAdminWithdrawals().then((res) => {
+              if (res.success && res.withdrawals) {
+                setAdminWithdrawals(res.withdrawals);
+                try {
+                  localStorage.setItem('quotex_cached_admin_withdrawals', JSON.stringify(res.withdrawals));
+                } catch {}
+              }
+            }).catch(() => {});
+          }
+        }}
+      />
+
+      {/* Broker Merchant / Admin Control Center Modal */}
+      <MerchantApprovalModal
+        isOpen={isMerchantPortalOpen}
+        onClose={() => setIsMerchantPortalOpen(false)}
+        lang={lang}
+        requests={adminDeposits}
+        withdrawals={adminWithdrawals}
+        onApprove={handleApproveDeposit}
+        onReject={handleRejectDeposit}
+        onApproveWithdrawal={handleApproveWithdrawal}
+        onRejectWithdrawal={handleRejectWithdrawal}
+        liveBalance={liveBalance}
+        currentUser={currentUser}
+        onRefreshRequests={() => {
+          apiService.getAdminDeposits().then((res) => {
+            if (res.success && res.deposits) setAdminDeposits(res.deposits);
+          }).catch(() => {});
+          apiService.getAdminWithdrawals().then((res) => {
+            if (res.success && res.withdrawals) setAdminWithdrawals(res.withdrawals);
+          }).catch(() => {});
+        }}
+        onAdminAuthenticated={(adminUser) => {
+          handleLoginUser(adminUser);
+        }}
+        liveWinRate={liveWinRate}
+        onSetLiveWinRate={handleSetLiveWinRate}
+      />
+
+      <SignalsModal
+        isOpen={isSignalsOpen}
+        onClose={() => setIsSignalsOpen(false)}
+        lang={lang}
+        assets={assets}
+        onApplySignal={(assetId, dir, dur) => {
+          const target = assets.find((a) => a.id === assetId);
+          if (target) {
+            setCurrentAsset(target);
+          }
+          handleExecuteTrade(dir, 10, dur);
+        }}
+      />
+
+      <IndicatorModal
+        isOpen={isIndicatorsOpen}
+        onClose={() => setIsIndicatorsOpen(false)}
+        config={indicators}
+        onChange={handleUpdateIndicators}
+        lang={lang}
+      />
+
+      {/* Quotex Top Traders Leaderboard Modal */}
+      <LeaderboardModal
+        isOpen={isLeaderboardOpen}
+        onClose={() => setIsLeaderboardOpen(false)}
+        lang={lang}
+        closedTrades={closedTrades}
+        currentUser={currentUser}
+        liveBalance={liveBalance}
+        demoBalance={demoBalance}
+      />
+
+      {/* Quotex Registration and Login Modal - Locked until registered */}
+      <AuthModal
+        isOpen={isAuthModalOpen || !currentUser}
+        onClose={() => {
+          if (currentUser) {
+            setIsAuthModalOpen(false);
+          }
+        }}
+        currentUser={currentUser}
+        onLogin={handleLoginUser}
+        onLogout={handleLogoutUser}
+        initialTab={authModalTab}
+        allowGuestClose={!!currentUser}
+      />
+    </div>
+  );
+}

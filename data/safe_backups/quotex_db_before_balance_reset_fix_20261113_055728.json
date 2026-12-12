@@ -1,0 +1,781 @@
+{
+  "users": [
+    {
+      "id": "ADMIN-54F4A2",
+      "email": "juttbaba117@gmail.com",
+      "passwordHash": "aaed2df637764e38636911d6e266d512256b056e0f8c36bf16458ab830d58b2a",
+      "role": "ADMIN",
+      "currency": "USD",
+      "registeredAt": 1793737861836,
+      "lastLoginAt": 1794461638809,
+      "token": "qx_ADMIN-54F4A2:1794461638809:f634c37365be194d7432f06a5fcb2aee:c3bb11fa8d2b729ff40cd01098de4de731f34d36b3c5f0ec1718ac62bac2b5be"
+    },
+    {
+      "id": "ADMIN-2E959D",
+      "email": "tardingquotex614@gmail.com",
+      "passwordHash": "aaed2df637764e38636911d6e266d512256b056e0f8c36bf16458ab830d58b2a",
+      "role": "ADMIN",
+      "currency": "USD",
+      "registeredAt": 1793737861837,
+      "lastLoginAt": 1794426247355,
+      "token": "qx_ADMIN-2E959D:1794426247355:425940208672ecb14b52767d6eb806ea:d940cfbd0c0be7d543b4d3de10bb222a21d40b905b34a97d9d07a6dd0905f2ca"
+    },
+    {
+      "id": "ADMIN-54190B",
+      "email": "admin@quotex.com",
+      "passwordHash": "aaed2df637764e38636911d6e266d512256b056e0f8c36bf16458ab830d58b2a",
+      "role": "ADMIN",
+      "currency": "USD",
+      "registeredAt": 1793737861837,
+      "lastLoginAt": 1793737861837
+    },
+    {
+      "id": "QX-855112",
+      "email": "trader1@test.com",
+      "passwordHash": "43b39d011e8bdac75c66ff23b41c9a98c902acafa4bc0e39644b17b465474829",
+      "role": "CUSTOMER",
+      "currency": "USD",
+      "registeredAt": 1793737872086,
+      "lastLoginAt": 1793737872086,
+      "token": "640da9635becdc229c71954c25040781a130c8f8df8c9a63f6fcf90c78a365ba"
+    },
+    {
+      "id": "QX-844220",
+      "email": "balancetest_1793886474696@quotex.test",
+      "passwordHash": "d05fe568bb2fef4e75076fe1ff59b419b04ed8c950a58235445cdf7f6cce7f25",
+      "role": "CUSTOMER",
+      "currency": "USD",
+      "registeredAt": 1793886474697,
+      "lastLoginAt": 1793886474697,
+      "token": "52eaf4e2c97063e3602bf7bff27b14c5209a90360b1397a1ab6bd326e8119c0d"
+    },
+    {
+      "id": "QX-477908",
+      "email": "testuser_1793961915487@quotex.com",
+      "passwordHash": "23eb4d5f9e3d66a6d0fa521c8fe169d274f6c9eeae5fa6f8c3fb6907d2568e17",
+      "role": "CUSTOMER",
+      "currency": "USD",
+      "registeredAt": 1793961915524,
+      "lastLoginAt": 1793961915524,
+      "token": "1cd25cfd004c4cc63a629791176752d0a96015f773a534b2d997fb3480503e17"
+    },
+    {
+      "id": "QX-861015",
+      "email": "testuser_1793961946026@quotex.com",
+      "passwordHash": "23eb4d5f9e3d66a6d0fa521c8fe169d274f6c9eeae5fa6f8c3fb6907d2568e17",
+      "role": "CUSTOMER",
+      "currency": "USD",
+      "registeredAt": 1793961946064,
+      "lastLoginAt": 1793961946120,
+      "token": "qx_QX-861015:1793961946120:9d99a0cf94a93fa0c25c154868dceaaf:81ec6e728b56502dcea27d7054fee3779a2d4909a89cf0823ebeb76106e4c064"
+    },
+    {
+      "id": "QX-211098",
+      "email": "trader_1794051782379@gmail.com",
+      "passwordHash": "14de6876d5738ad47267042ac16285cd33bb48bbae7c10bb905ba41be1f1f63c",
+      "role": "CUSTOMER",
+      "currency": "USD",
+      "registeredAt": 1794051782480,
+      "lastLoginAt": 1794051782491,
+      "token": "qx_QX-211098:1794051782491:46e9b343cce323bcda8fa57ab2fa8bc3:5020be1dce290c85af7a344865a44d7b0d4083e43b2c84ee5f07e8a2466f64ff"
+    },
+    {
+      "id": "QX-191868",
+      "email": "trader_1794154232614@example.com",
+      "passwordHash": "752b629da89e6682497c60d2b42383b2c30d7009a5417b63e1b8f3ecd5ab9028",
+      "role": "CUSTOMER",
+      "currency": "USD",
+      "registeredAt": 1794154232651,
+      "lastLoginAt": 1794154232664,
+      "token": "qx_QX-191868:1794154232664:bb18ca8eec140efd1c855e307b2034fe:bdfc3115b7e8ec591983eee369f7a3867885e1043a675a546bf6c80c0a4ba732"
+    },
+    {
+      "id": "QX-555906",
+      "email": "trader_1794154242195@example.com",
+      "passwordHash": "752b629da89e6682497c60d2b42383b2c30d7009a5417b63e1b8f3ecd5ab9028",
+      "role": "CUSTOMER",
+      "currency": "USD",
+      "registeredAt": 1794154242234,
+      "lastLoginAt": 1794154242249,
+      "token": "qx_QX-555906:1794154242249:1bcaee84d9dc6b9819868eba85f279ad:7846242972a8240a24a86edc8d2b33bcd2a0d3ec32a5ac93ee506152f53be759"
+    },
+    {
+      "id": "QX-115897",
+      "email": "testuser@gmail.com",
+      "passwordHash": "721ecccbd311a64e7e5c714df22cfb2648673001a5b1711c3bf7248dc511bec7",
+      "role": "CUSTOMER",
+      "currency": "USD",
+      "registeredAt": 1794203920817,
+      "lastLoginAt": 1794203920817,
+      "token": "qx_QX-115897:1794203920816:e92cd57bc0f832f4eba3adbff58e3d76:1f46b9c3a3e0864e41170ea03eb8c5f79fc841cb3f116fc790e8a71fdf0b3640"
+    },
+    {
+      "id": "QX-521503",
+      "email": "4747657@gmail.com",
+      "passwordHash": "f05f600ed9a6b2f94281b67581c3b8a1e2134e2924f1d21c2ecd3bd31e5d2817",
+      "role": "CUSTOMER",
+      "currency": "USD",
+      "registeredAt": 1794317892443,
+      "lastLoginAt": 1794317892443,
+      "token": "qx_QX-521503:1794317892443:2f6350977883fcc5b9fbaea483f90beb:0a6f32c0037a8a021040b75aeaa3f13ecbcba5e99b9fcae80e6d8f13416359c9"
+    },
+    {
+      "id": "QX-153433",
+      "email": "ledger_tester_1794393284765@quotex.test",
+      "passwordHash": "23eb4d5f9e3d66a6d0fa521c8fe169d274f6c9eeae5fa6f8c3fb6907d2568e17",
+      "role": "CUSTOMER",
+      "currency": "USD",
+      "registeredAt": 1794393284886,
+      "lastLoginAt": 1794393284886,
+      "token": "qx_QX-153433:1794393284885:996262025431640e2d301cfb3c3e4d68:a423fc5dbc313fa3f3133d4b2cea648d2edb3bbc2cd55e169980a42f40f84bdd"
+    },
+    {
+      "id": "QX-102148",
+      "email": "ledger_tester_1794393333163@quotex.test",
+      "passwordHash": "23eb4d5f9e3d66a6d0fa521c8fe169d274f6c9eeae5fa6f8c3fb6907d2568e17",
+      "role": "CUSTOMER",
+      "currency": "USD",
+      "registeredAt": 1794393333275,
+      "lastLoginAt": 1794393333346,
+      "token": "qx_QX-102148:1794393333346:34c32f9fbdde89c41ddce7ebd0bafc65:79318bd49808f64082a99ea5a30c4e81267b3cfd7b5c31cd70a86e3fe020a169"
+    },
+    {
+      "id": "QX-152400",
+      "email": "verify_user_1794393375453@quotex.test",
+      "passwordHash": "6eb078b8c14ad0dd2193ee564a8040c6adc5bd122e39e18d6e8886b4640dc389",
+      "role": "CUSTOMER",
+      "currency": "USD",
+      "registeredAt": 1794393375572,
+      "lastLoginAt": 1794393375633,
+      "token": "qx_QX-152400:1794393375633:db6cf05a6392914bff4525d5f54e1139:546ef9c412bde60bf9bb1ef8a0085bbf060cd996e9501241bd6edbdd2c0a5db3"
+    },
+    {
+      "id": "QX-859003",
+      "email": "loss_tester_1794424498341@quotex.test",
+      "passwordHash": "69207201ddd523fbc8f8f6fbc91d4e65684437276abdc06ed36e65101f1ea694",
+      "role": "CUSTOMER",
+      "currency": "USD",
+      "registeredAt": 1794424498466,
+      "lastLoginAt": 1794424498662,
+      "token": "qx_QX-859003:1794424498662:544c64b523249ecfdbd0b1c6cf24a803:467b3fc64f14cbe78cdc90d9c1230cb67946d67e46a189087a57469a37808736"
+    },
+    {
+      "id": "QX-198285",
+      "email": "persist_tester_1794426260540@quotex.com",
+      "passwordHash": "23eb4d5f9e3d66a6d0fa521c8fe169d274f6c9eeae5fa6f8c3fb6907d2568e17",
+      "role": "CUSTOMER",
+      "currency": "USD",
+      "registeredAt": 1794426260564,
+      "lastLoginAt": 1794426260564,
+      "token": "qx_QX-198285:1794426260564:8e3bf36f1e1442c7d0796e43d1e5424d:55bd9c7362b7a0e41db432dfb8ab07b0cb3e122c5ed90fe0385c3578c6a01020"
+    },
+    {
+      "id": "QX-744966",
+      "email": "t_1794426268614@quotex.com",
+      "passwordHash": "23eb4d5f9e3d66a6d0fa521c8fe169d274f6c9eeae5fa6f8c3fb6907d2568e17",
+      "role": "CUSTOMER",
+      "currency": "USD",
+      "registeredAt": 1794426268635,
+      "lastLoginAt": 1794426268635,
+      "token": "qx_QX-744966:1794426268635:286dbbeb24c04e0c1fb7503755686a78:deb8518227c3dbbf1628d37b31a2d99aa6fd0d1bdab9f1f9efe4a2ee927bce3b"
+    },
+    {
+      "id": "QX-759431",
+      "email": "persist_tester_1794426283717@quotex.com",
+      "passwordHash": "23eb4d5f9e3d66a6d0fa521c8fe169d274f6c9eeae5fa6f8c3fb6907d2568e17",
+      "role": "CUSTOMER",
+      "currency": "USD",
+      "registeredAt": 1794426283741,
+      "lastLoginAt": 1794426283808,
+      "token": "qx_QX-759431:1794426283808:068e96e6d58a9ec76a47e7e294ae812e:6d2e83d700077810148bc9600a2af301f7719bb06ef6222298e1193c4ef38d02"
+    },
+    {
+      "id": "QX-657583",
+      "email": "reg_persistence_test_1794461638753@gmail.com",
+      "passwordHash": "3cb15c25848b4c12e31cb980a87b7023f0060280847ba29c531db038053d4bcb",
+      "role": "CUSTOMER",
+      "currency": "USD",
+      "registeredAt": 1794461638792,
+      "lastLoginAt": 1794461638805,
+      "token": "qx_QX-657583:1794461638805:c15cb3a69b39a7026d463015222cc8bd:f4d504337bdbeecfc4c953ca2b1b13b685181a912551107e9209ca605ba82e68"
+    }
+  ],
+  "wallets": {
+    "ADMIN-54F4A2": {
+      "userId": "ADMIN-54F4A2",
+      "liveBalance": 50,
+      "lockedBalance": 0,
+      "updatedAt": 1794393258410
+    },
+    "ADMIN-2E959D": {
+      "userId": "ADMIN-2E959D",
+      "liveBalance": 50,
+      "lockedBalance": 0,
+      "updatedAt": 1794426236563
+    },
+    "ADMIN-54190B": {
+      "userId": "ADMIN-54190B",
+      "liveBalance": 50,
+      "lockedBalance": 0,
+      "updatedAt": 1794426236564
+    },
+    "QX-855112": {
+      "userId": "QX-855112",
+      "liveBalance": 250,
+      "lockedBalance": 0,
+      "updatedAt": 1793737872125
+    },
+    "QX-844220": {
+      "userId": "QX-844220",
+      "liveBalance": 542.5,
+      "lockedBalance": 0,
+      "updatedAt": 1793886474699
+    },
+    "QX-477908": {
+      "userId": "QX-477908",
+      "liveBalance": 0,
+      "lockedBalance": 0,
+      "updatedAt": 1793961915524
+    },
+    "QX-861015": {
+      "userId": "QX-861015",
+      "liveBalance": 235.5,
+      "lockedBalance": 0,
+      "updatedAt": 1793961946115
+    },
+    "QX-211098": {
+      "userId": "QX-211098",
+      "liveBalance": 0,
+      "lockedBalance": 0,
+      "updatedAt": 1794051782480
+    },
+    "QX-191868": {
+      "userId": "QX-191868",
+      "liveBalance": 0,
+      "lockedBalance": 0,
+      "updatedAt": 1794154232651
+    },
+    "QX-555906": {
+      "userId": "QX-555906",
+      "liveBalance": 250,
+      "lockedBalance": 0,
+      "updatedAt": 1794154242245
+    },
+    "QX-115897": {
+      "userId": "QX-115897",
+      "liveBalance": 100,
+      "lockedBalance": 0,
+      "updatedAt": 1794203920819
+    },
+    "QX-521503": {
+      "userId": "QX-521503",
+      "liveBalance": 0,
+      "lockedBalance": 0,
+      "updatedAt": 1794317892443
+    },
+    "QX-153433": {
+      "userId": "QX-153433",
+      "liveBalance": 0,
+      "lockedBalance": 0,
+      "updatedAt": 1794393284886
+    },
+    "QX-102148": {
+      "userId": "QX-102148",
+      "liveBalance": 150,
+      "lockedBalance": 0,
+      "updatedAt": 1794393333326
+    },
+    "QX-152400": {
+      "userId": "QX-152400",
+      "liveBalance": 200,
+      "lockedBalance": 0,
+      "updatedAt": 1794423860282
+    },
+    "QX-859003": {
+      "userId": "QX-859003",
+      "liveBalance": 50,
+      "lockedBalance": 0,
+      "updatedAt": 1794424498654
+    },
+    "QX-198285": {
+      "userId": "QX-198285",
+      "liveBalance": 0,
+      "lockedBalance": 0,
+      "updatedAt": 1794426260564
+    },
+    "QX-744966": {
+      "userId": "QX-744966",
+      "liveBalance": 0,
+      "lockedBalance": 0,
+      "updatedAt": 1794426268635
+    },
+    "QX-759431": {
+      "userId": "QX-759431",
+      "liveBalance": 75,
+      "lockedBalance": 0,
+      "updatedAt": 1794426283797
+    },
+    "QX-657583": {
+      "userId": "QX-657583",
+      "liveBalance": 0,
+      "lockedBalance": 0,
+      "updatedAt": 1794461638792
+    }
+  },
+  "deposits": [
+    {
+      "id": "DEP-559171",
+      "userId": "QX-759431",
+      "userEmail": "persist_tester_1794426283717@quotex.com",
+      "amount": 75,
+      "txId": "TID-PERSIST-1794426283747",
+      "method": "Easypaisa",
+      "methodId": "easypaisa",
+      "time": 1794426283750,
+      "status": "APPROVED",
+      "credited": true,
+      "reviewedAt": 1794426283797,
+      "reviewedBy": "juttbaba117@gmail.com",
+      "reviewedVia": "ADMIN_PORTAL"
+    },
+    {
+      "id": "DEP-248453",
+      "userId": "QX-859003",
+      "userEmail": "loss_tester_1794424498341@quotex.test",
+      "amount": 100,
+      "txId": "TID-TEST-1794424498480",
+      "method": "Binance Pay",
+      "methodId": "binance_pay",
+      "time": 1794424498486,
+      "status": "APPROVED",
+      "credited": true,
+      "reviewedAt": 1794424498582,
+      "reviewedBy": "tardingquotex614@gmail.com",
+      "reviewedVia": "ADMIN_PORTAL"
+    },
+    {
+      "id": "DEP-254716",
+      "userId": "QX-152400",
+      "userEmail": "verify_user_1794393375453@quotex.test",
+      "amount": 200,
+      "txId": "TID-VERIFY-1794393375586",
+      "method": "JazzCash",
+      "methodId": "jazzcash",
+      "time": 1794393375590,
+      "status": "APPROVED",
+      "credited": true,
+      "reviewedAt": 1794393375626,
+      "reviewedBy": "tardingquotex614@gmail.com",
+      "reviewedVia": "ADMIN_PORTAL"
+    },
+    {
+      "id": "DEP-391191",
+      "userId": "QX-102148",
+      "userEmail": "ledger_tester_1794393333163@quotex.test",
+      "amount": 150,
+      "txId": "TID-LEDGER-1794393333292",
+      "method": "Binance Pay (USDT)",
+      "methodId": "binance_pay",
+      "time": 1794393333297,
+      "status": "APPROVED",
+      "credited": true,
+      "screenshotData": "/api/screenshots/DEP-391191.png",
+      "reviewedAt": 1794393351146,
+      "reviewedBy": "tardingquotex614@gmail.com",
+      "reviewedVia": "ADMIN_PORTAL"
+    },
+    {
+      "id": "DEP-511723",
+      "userId": "QX-153433",
+      "userEmail": "ledger_tester_1794393284765@quotex.test",
+      "amount": 150,
+      "txId": "TID-LEDGER-1794393284905",
+      "method": "Binance Pay (USDT)",
+      "methodId": "binance_pay",
+      "time": 1794393284909,
+      "status": "PENDING",
+      "credited": false,
+      "screenshotData": "/api/screenshots/DEP-511723.png"
+    },
+    {
+      "id": "DEP-143617",
+      "userId": "ADMIN-54F4A2",
+      "userEmail": "juttbaba117@gmail.com",
+      "amount": 50,
+      "txId": "TID-VERIFY-1794319619819",
+      "method": "JazzCash",
+      "methodId": "jazzcash",
+      "time": 1794319619842,
+      "status": "APPROVED",
+      "credited": true,
+      "reviewedAt": 1794319651507,
+      "reviewedBy": "juttbaba117@gmail.com",
+      "reviewedVia": "ADMIN_PORTAL"
+    },
+    {
+      "id": "DEP-470554",
+      "userId": "QX-191868",
+      "userEmail": "trader_1794154232614@example.com",
+      "amount": 250,
+      "txId": "TX-TEST-470554",
+      "method": "JazzCash",
+      "methodId": "jazzcash",
+      "time": 1794205480000,
+      "status": "REJECTED",
+      "credited": false,
+      "reviewedAt": 1794205483093,
+      "reviewedBy": "juttbaba117@gmail.com",
+      "reviewedVia": "ADMIN_PORTAL",
+      "rejectionReason": "Test rejection"
+    },
+    {
+      "id": "DEP-408740",
+      "userId": "QX-115897",
+      "userEmail": "testuser@gmail.com",
+      "amount": 100,
+      "txId": "TID-TEST-FLOW-0818",
+      "method": "JazzCash",
+      "methodId": "jazzcash",
+      "time": 1794203910000,
+      "status": "APPROVED",
+      "credited": true,
+      "reviewedAt": 1794203920819,
+      "reviewedBy": "admin@quotex.com",
+      "reviewedVia": "ADMIN_PORTAL"
+    },
+    {
+      "id": "DEP-293618",
+      "userId": "QX-555906",
+      "userEmail": "trader_1794154242195@example.com",
+      "amount": 250,
+      "txId": "TX-JAZZ-293618",
+      "method": "JazzCash",
+      "methodId": "jazzcash",
+      "time": 1794154240000,
+      "status": "APPROVED",
+      "credited": true,
+      "reviewedAt": 1794154242245,
+      "reviewedBy": "trader_1794154242195@example.com",
+      "reviewedVia": "ADMIN_PORTAL"
+    },
+    {
+      "id": "DEP-778966",
+      "userId": "QX-861015",
+      "userEmail": "testuser_1793961946026@quotex.com",
+      "amount": 150,
+      "txId": "TID-TEST-1793961946026",
+      "method": "Binance Pay",
+      "methodId": "binance",
+      "time": 1793961940000,
+      "status": "APPROVED",
+      "credited": true,
+      "reviewedAt": 1793961946100,
+      "reviewedBy": "juttbaba117@gmail.com",
+      "reviewedVia": "ADMIN_PORTAL"
+    },
+    {
+      "id": "DEP-501952",
+      "userId": "QX-844220",
+      "userEmail": "balancetest_1793886474696@quotex.test",
+      "amount": 500,
+      "txId": "TX-TEST-1793886474697",
+      "method": "USDT (TRC-20)",
+      "methodId": "usdt",
+      "time": 1793886470000,
+      "status": "APPROVED",
+      "credited": true,
+      "reviewedAt": 1793886474698,
+      "reviewedBy": "juttbaba117@gmail.com",
+      "reviewedVia": "ADMIN_PORTAL"
+    },
+    {
+      "id": "DEP-328496",
+      "userId": "QX-855112",
+      "userEmail": "trader1@test.com",
+      "amount": 250,
+      "txId": "TX12345678",
+      "method": "Binance Pay",
+      "methodId": "binance",
+      "time": 1793737872109,
+      "status": "APPROVED",
+      "credited": true,
+      "reviewedAt": 1793737872125,
+      "reviewedBy": "juttbaba117@gmail.com",
+      "reviewedVia": "ADMIN_PORTAL"
+    }
+  ],
+  "withdrawals": [],
+  "adminLogs": [
+    {
+      "id": "LOG-283797-653",
+      "timestamp": 1794426283797,
+      "adminEmail": "juttbaba117@gmail.com",
+      "action": "DEPOSIT_APPROVED",
+      "targetDepositId": "DEP-559171",
+      "targetUserId": "QX-759431",
+      "targetUserEmail": "persist_tester_1794426283717@quotex.com",
+      "amount": 75,
+      "previousBalance": 0,
+      "newBalance": 75,
+      "details": "Admin juttbaba117@gmail.com verified/approved deposit #DEP-559171 ($75) for customer persist_tester_1794426283717@quotex.com (TID: TID-PERSIST-1794426283747). Wallet balance: $75",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "LOG-498582-855",
+      "timestamp": 1794424498582,
+      "adminEmail": "tardingquotex614@gmail.com",
+      "action": "DEPOSIT_APPROVED",
+      "targetDepositId": "DEP-248453",
+      "targetUserId": "QX-859003",
+      "targetUserEmail": "loss_tester_1794424498341@quotex.test",
+      "amount": 100,
+      "previousBalance": 0,
+      "newBalance": 100,
+      "details": "Admin tardingquotex614@gmail.com verified/approved deposit #DEP-248453 ($100) for customer loss_tester_1794424498341@quotex.test (TID: TID-TEST-1794424498480). Wallet balance: $100",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "LOG-375626-381",
+      "timestamp": 1794393375626,
+      "adminEmail": "tardingquotex614@gmail.com",
+      "action": "DEPOSIT_APPROVED",
+      "targetDepositId": "DEP-254716",
+      "targetUserId": "QX-152400",
+      "targetUserEmail": "verify_user_1794393375453@quotex.test",
+      "amount": 200,
+      "previousBalance": 200,
+      "newBalance": 200,
+      "details": "Admin tardingquotex614@gmail.com verified/approved deposit #DEP-254716 ($200) for customer verify_user_1794393375453@quotex.test (TID: TID-VERIFY-1794393375586). Wallet balance: $200",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "LOG-375613-807",
+      "timestamp": 1794393375613,
+      "adminEmail": "tardingquotex614@gmail.com",
+      "action": "DEPOSIT_APPROVED",
+      "targetDepositId": "DEP-254716",
+      "targetUserId": "QX-152400",
+      "targetUserEmail": "verify_user_1794393375453@quotex.test",
+      "amount": 200,
+      "previousBalance": 0,
+      "newBalance": 200,
+      "details": "Admin tardingquotex614@gmail.com verified/approved deposit #DEP-254716 ($200) for customer verify_user_1794393375453@quotex.test (TID: TID-VERIFY-1794393375586). Wallet balance: $200",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "LOG-351146-317",
+      "timestamp": 1794393351146,
+      "adminEmail": "tardingquotex614@gmail.com",
+      "action": "DEPOSIT_APPROVED",
+      "targetDepositId": "DEP-391191",
+      "targetUserId": "QX-102148",
+      "targetUserEmail": "ledger_tester_1794393333163@quotex.test",
+      "amount": 150,
+      "previousBalance": 150,
+      "newBalance": 150,
+      "details": "Admin tardingquotex614@gmail.com verified/approved deposit #DEP-391191 ($150) for customer ledger_tester_1794393333163@quotex.test (TID: TID-LEDGER-1794393333292). Wallet balance: $150",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "LOG-333339-276",
+      "timestamp": 1794393333339,
+      "adminEmail": "tardingquotex614@gmail.com",
+      "action": "DEPOSIT_APPROVED",
+      "targetDepositId": "DEP-391191",
+      "targetUserId": "QX-102148",
+      "targetUserEmail": "ledger_tester_1794393333163@quotex.test",
+      "amount": 150,
+      "previousBalance": 150,
+      "newBalance": 150,
+      "details": "Admin tardingquotex614@gmail.com verified/approved deposit #DEP-391191 ($150) for customer ledger_tester_1794393333163@quotex.test (TID: TID-LEDGER-1794393333292). Wallet balance: $150",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "LOG-333326-834",
+      "timestamp": 1794393333326,
+      "adminEmail": "tardingquotex614@gmail.com",
+      "action": "DEPOSIT_APPROVED",
+      "targetDepositId": "DEP-391191",
+      "targetUserId": "QX-102148",
+      "targetUserEmail": "ledger_tester_1794393333163@quotex.test",
+      "amount": 150,
+      "previousBalance": 0,
+      "newBalance": 150,
+      "details": "Admin tardingquotex614@gmail.com verified/approved deposit #DEP-391191 ($150) for customer ledger_tester_1794393333163@quotex.test (TID: TID-LEDGER-1794393333292). Wallet balance: $150",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "LOG-651507-573",
+      "timestamp": 1794319651507,
+      "adminEmail": "juttbaba117@gmail.com",
+      "action": "DEPOSIT_APPROVED",
+      "targetDepositId": "DEP-143617",
+      "targetUserId": "ADMIN-54F4A2",
+      "targetUserEmail": "juttbaba117@gmail.com",
+      "amount": 50,
+      "previousBalance": 0,
+      "newBalance": 50,
+      "details": "Admin juttbaba117@gmail.com verified/approved deposit #DEP-143617 ($50) for customer juttbaba117@gmail.com (TID: TID-VERIFY-1794319619819). Wallet balance: $50",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "LOG-483093-932",
+      "timestamp": 1794205483093,
+      "adminEmail": "juttbaba117@gmail.com",
+      "action": "DEPOSIT_REJECTED",
+      "targetDepositId": "DEP-470554",
+      "targetUserId": "QX-191868",
+      "targetUserEmail": "trader_1794154232614@example.com",
+      "amount": 250,
+      "details": "Admin juttbaba117@gmail.com rejected deposit #DEP-470554 for customer trader_1794154232614@example.com. Reason: Test rejection",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "LOG-920819-991",
+      "timestamp": 1794203920819,
+      "adminEmail": "admin@quotex.com",
+      "action": "DEPOSIT_APPROVED",
+      "targetDepositId": "DEP-408740",
+      "targetUserId": "QX-115897",
+      "targetUserEmail": "testuser@gmail.com",
+      "amount": 100,
+      "previousBalance": 0,
+      "newBalance": 100,
+      "details": "Admin admin@quotex.com verified/approved deposit #DEP-408740 ($100) for customer testuser@gmail.com (TID: TID-TEST-FLOW-0818). Wallet balance: $100",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "LOG-242245-161",
+      "timestamp": 1794154242245,
+      "adminEmail": "trader_1794154242195@example.com",
+      "action": "DEPOSIT_APPROVED",
+      "targetDepositId": "DEP-293618",
+      "targetUserId": "QX-555906",
+      "targetUserEmail": "trader_1794154242195@example.com",
+      "amount": 250,
+      "previousBalance": 0,
+      "newBalance": 250,
+      "details": "Deposit #DEP-293618 ($250) via JazzCash credited and permanently saved in database for trader_1794154242195@example.com. New balance: $250",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "LOG-946100-235",
+      "timestamp": 1793961946100,
+      "adminEmail": "juttbaba117@gmail.com",
+      "action": "DEPOSIT_APPROVED",
+      "targetDepositId": "DEP-778966",
+      "targetUserId": "QX-861015",
+      "targetUserEmail": "testuser_1793961946026@quotex.com",
+      "amount": 150,
+      "previousBalance": 0,
+      "newBalance": 150,
+      "details": "Admin juttbaba117@gmail.com approved deposit #DEP-778966 ($150) for customer testuser_1793961946026@quotex.com (TID: TID-TEST-1793961946026). Wallet credited successfully.",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "LOG-474698-427",
+      "timestamp": 1793886474698,
+      "adminEmail": "juttbaba117@gmail.com",
+      "action": "DEPOSIT_APPROVED",
+      "targetDepositId": "DEP-501952",
+      "targetUserId": "QX-844220",
+      "targetUserEmail": "balancetest_1793886474696@quotex.test",
+      "amount": 500,
+      "previousBalance": 0,
+      "newBalance": 500,
+      "details": "Admin juttbaba117@gmail.com approved deposit #DEP-501952 ($500) for customer balancetest_1793886474696@quotex.test (TID: TX-TEST-1793886474697). Wallet credited successfully.",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "LOG-872125-280",
+      "timestamp": 1793737872125,
+      "adminEmail": "juttbaba117@gmail.com",
+      "action": "DEPOSIT_APPROVED",
+      "targetDepositId": "DEP-328496",
+      "targetUserId": "QX-855112",
+      "targetUserEmail": "trader1@test.com",
+      "amount": 250,
+      "previousBalance": 0,
+      "newBalance": 250,
+      "details": "Admin juttbaba117@gmail.com approved deposit #DEP-328496 ($250) for customer trader1@test.com (TID: TX12345678). Wallet credited successfully.",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "LOG-872115-709",
+      "timestamp": 1793737872115,
+      "adminEmail": "trader1@test.com",
+      "action": "ADMIN_LOGIN",
+      "details": "UNAUTHORIZED ACCESS ATTEMPT: User trader1@test.com attempted to access admin-only endpoint: /api/admin/deposits/DEP-328496/approve",
+      "ip": "127.0.0.1"
+    }
+  ],
+  "resolvedTrades": {
+    "TRADE-WIN-1": true,
+    "TRADE-WIN-1793961946026": true,
+    "TRD-LOSS-1-1794424498592": true,
+    "TRD-WIN-2-1794424498635": true,
+    "TRD-LOSS-3-1794424498647": true
+  },
+  "trades": [
+    {
+      "id": "TRD-LOSS-3-1794424498647",
+      "userId": "QX-859003",
+      "userEmail": "loss_tester_1794424498341@quotex.test",
+      "accountType": "live",
+      "assetId": "EUR/USD",
+      "assetName": "EUR/USD (OTC)",
+      "direction": "DOWN",
+      "amount": 38.5,
+      "openPrice": 1.085,
+      "openTime": 1794424498647,
+      "duration": 5,
+      "payoutPercent": 85,
+      "payoutAmount": 0,
+      "netPnL": -38.5,
+      "status": "LOST",
+      "closePrice": 1.0855,
+      "closeTime": 1794424498654,
+      "resolvedAt": 1794424498654
+    },
+    {
+      "id": "TRD-WIN-2-1794424498635",
+      "userId": "QX-859003",
+      "userEmail": "loss_tester_1794424498341@quotex.test",
+      "accountType": "live",
+      "assetId": "EUR/USD",
+      "assetName": "EUR/USD (OTC)",
+      "direction": "UP",
+      "amount": 10,
+      "openPrice": 1.085,
+      "openTime": 1794424498635,
+      "duration": 5,
+      "payoutPercent": 85,
+      "payoutAmount": 18.5,
+      "netPnL": 8.5,
+      "status": "WON",
+      "closePrice": 1.0853,
+      "closeTime": 1794424498645,
+      "resolvedAt": 1794424498645
+    },
+    {
+      "id": "TRD-LOSS-1-1794424498592",
+      "userId": "QX-859003",
+      "userEmail": "loss_tester_1794424498341@quotex.test",
+      "accountType": "live",
+      "assetId": "EUR/USD",
+      "assetName": "EUR/USD (OTC)",
+      "direction": "UP",
+      "amount": 20,
+      "openPrice": 1.0852,
+      "openTime": 1794424498592,
+      "duration": 5,
+      "payoutPercent": 85,
+      "payoutAmount": 0,
+      "netPnL": -20,
+      "status": "LOST",
+      "closePrice": 1.0851,
+      "closeTime": 1794424498612,
+      "resolvedAt": 1794424498613
+    }
+  ]
+}

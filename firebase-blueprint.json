@@ -1,0 +1,541 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Persistent user account profile, trader identifier, preferred currency, and wallet balances.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "traderId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Human-readable Quotex trader identifier."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Registered account email address."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["CUSTOMER", "ADMIN"],
+          "description": "Account access role."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["USD", "PKR", "EUR"],
+          "description": "Preferred display currency."
+        },
+        "liveBalance": {
+          "type": "number",
+          "description": "Available live account balance in USD."
+        },
+        "lockedBalance": {
+          "type": "number",
+          "description": "Funds reserved for pending withdrawals in USD."
+        },
+        "authProvider": {
+          "type": "string",
+          "enum": ["google", "password"],
+          "description": "Primary authentication method used by the account."
+        },
+        "nickname": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "User display nickname."
+        },
+        "firstName": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "User first name."
+        },
+        "lastName": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "User last name."
+        },
+        "dateOfBirth": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "User date of birth in mm/dd/yyyy format."
+        },
+        "country": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "User country of residence."
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "User residential address."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the account was registered."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile or wallet was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "traderId",
+        "email",
+        "role",
+        "currency",
+        "liveBalance",
+        "lockedBalance",
+        "authProvider",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted system-managed administrator allowlist entry.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        }
+      },
+      "required": ["uid", "email"]
+    },
+    "DepositRecord": {
+      "title": "DepositRecord",
+      "description": "Customer deposit submission awaiting or completing admin approval.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "amount": {
+          "type": "number"
+        },
+        "bonusPercent": {
+          "type": "number"
+        },
+        "bonusAmount": {
+          "type": "number"
+        },
+        "totalCreditAmount": {
+          "type": "number"
+        },
+        "txId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "method": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "methodId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "APPROVED", "REJECTED"]
+        },
+        "credited": {
+          "type": "boolean"
+        },
+        "rejectionReason": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "userEmail",
+        "amount",
+        "bonusPercent",
+        "bonusAmount",
+        "totalCreditAmount",
+        "txId",
+        "method",
+        "methodId",
+        "status",
+        "credited",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WithdrawalRecord": {
+      "title": "WithdrawalRecord",
+      "description": "Customer withdrawal payout request.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "amount": {
+          "type": "number"
+        },
+        "method": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "methodId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "destinationAccount": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "accountTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "APPROVED", "REJECTED", "CANCELLED"]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "userEmail",
+        "amount",
+        "method",
+        "methodId",
+        "destinationAccount",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TradeRecord": {
+      "title": "TradeRecord",
+      "description": "Individual live or demo binary options trade position.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "accountType": {
+          "type": "string",
+          "enum": ["demo", "live"]
+        },
+        "assetId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assetName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "direction": {
+          "type": "string",
+          "enum": ["UP", "DOWN"]
+        },
+        "amount": {
+          "type": "number"
+        },
+        "openPrice": {
+          "type": "number"
+        },
+        "openTime": {
+          "type": "number"
+        },
+        "duration": {
+          "type": "number"
+        },
+        "payoutPercent": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["OPEN", "WON", "LOST"]
+        },
+        "closePrice": {
+          "type": "number"
+        },
+        "closeTime": {
+          "type": "number"
+        },
+        "netPnL": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "userEmail",
+        "accountType",
+        "assetId",
+        "assetName",
+        "direction",
+        "amount",
+        "openPrice",
+        "openTime",
+        "duration",
+        "payoutPercent",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SupportTicketRecord": {
+      "title": "SupportTicketRecord",
+      "description": "Customer service support ticket created by a registered user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Deposit Issue",
+            "Withdrawal / Payout",
+            "Account & Verification",
+            "Trading / Chart Issue",
+            "Bonus & Promotions",
+            "Other"
+          ]
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "message": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 2000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["OPEN", "IN_PROGRESS", "RESOLVED"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "userEmail",
+        "category",
+        "subject",
+        "message",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SupportTicketReply": {
+      "title": "SupportTicketReply",
+      "description": "Reply message under a support ticket.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ticketId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ticketOwnerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sender": {
+          "type": "string",
+          "enum": ["CUSTOMER", "SUPPORT"]
+        },
+        "senderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ticketId",
+        "ticketOwnerUid",
+        "sender",
+        "senderUid",
+        "senderEmail",
+        "text",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Registered user profiles and wallets scoped to each Firebase Auth UID."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "System-managed administrator allowlist."
+    },
+    "/deposits/{depositId}": {
+      "schema": { "$ref": "#/entities/DepositRecord" },
+      "description": "Customer deposit requests and approval state."
+    },
+    "/withdrawals/{withdrawalId}": {
+      "schema": { "$ref": "#/entities/WithdrawalRecord" },
+      "description": "Customer withdrawal payout requests."
+    },
+    "/trades/{tradeId}": {
+      "schema": { "$ref": "#/entities/TradeRecord" },
+      "description": "User trade records."
+    },
+    "/supportTickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicketRecord" },
+      "description": "Customer service support tickets."
+    },
+    "/supportTickets/{ticketId}/replies/{replyId}": {
+      "schema": { "$ref": "#/entities/SupportTicketReply" },
+      "description": "Replies under a parent support ticket."
+    }
+  }
+}
